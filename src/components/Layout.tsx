@@ -70,22 +70,11 @@ export function Layout({ children }: { children: ReactNode }) {
             to="/"
             className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
           >
-            <span
-              className="w-8 h-8 rounded-lg bg-[#047857] text-white flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none">
-                <path
-                  d="M12 3L19.5 7.5V16.5L12 21L4.5 16.5V7.5L12 3Z"
-                  stroke="currentColor"
-                  strokeWidth="1.75"
-                />
-                <path
-                  d="M12 7.2L15.8 12L12 16.8L8.2 12L12 7.2Z"
-                  fill="#FBBF24"
-                />
-              </svg>
-            </span>
+            <img
+              src="/assets/aistudio/Kementerian_Agama_new_logo_f9b3eec1.png"
+              alt="Logo Kementerian Agama Republik Indonesia"
+              className="w-9 h-9 object-contain shrink-0"
+            />
             <span className="font-display text-slate-900">KUA Batealit</span>
           </Link>
 
@@ -275,13 +264,20 @@ export function Layout({ children }: { children: ReactNode }) {
       {/* Quiet Official Institutional Footer */}
       <footer className="bg-white border-t border-slate-200 mt-16 no-print">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-sm text-slate-500">
-          <div>
-            <p className="font-semibold text-slate-800">
-              Kantor Urusan Agama (KUA) Kecamatan Batealit
-            </p>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Kabupaten Jepara, Provinsi Jawa Tengah · Melayani 11 Desa (Bantrung, Batealit, Bawu, Bringin, Geneng, Mindahan, Mindahan Kidul, Ngasem, Pekalongan, Raguklampitan, Somosari)
-            </p>
+          <div className="flex items-start gap-3">
+            <img
+              src="/assets/aistudio/Kementerian_Agama_new_logo_f9b3eec1.png"
+              alt="Logo Kementerian Agama Republik Indonesia"
+              className="w-9 h-9 object-contain shrink-0 mt-0.5"
+            />
+            <div>
+              <p className="font-semibold text-slate-800">
+                Kantor Urusan Agama (KUA) Kecamatan Batealit
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Kabupaten Jepara, Provinsi Jawa Tengah · Melayani 11 Desa (Bantrung, Batealit, Bawu, Bringin, Geneng, Mindahan, Mindahan Kidul, Ngasem, Pekalongan, Raguklampitan, Somosari)
+              </p>
+            </div>
           </div>
           <div className="flex items-center gap-5 text-xs shrink-0">
             <Link to="/kalkulator" className="hover:text-[#047857] transition-colors">

@@ -90,10 +90,17 @@ export function LoginPage({ embedded = false }: { embedded?: boolean }) {
         {/* Left Informational Panel */}
         <div className="md:col-span-5 bg-[#047857] text-white p-7 sm:p-8 flex flex-col justify-between">
           <div>
-            <p className="text-xs font-semibold text-amber-300">
-              Akses Terlindungi · KUA Batealit
-            </p>
-            <h1 className="text-2xl font-bold mt-2 leading-snug">
+            <div className="flex items-center gap-3">
+              <img
+                src="/assets/aistudio/Kementerian_Agama_new_logo_f9b3eec1.png"
+                alt="Logo Kementerian Agama Republik Indonesia"
+                className="w-10 h-10 object-contain shrink-0"
+              />
+              <p className="text-xs font-semibold text-amber-300">
+                Akses Terlindungi · KUA Batealit
+              </p>
+            </div>
+            <h1 className="text-2xl font-bold mt-3 leading-snug">
               {embedded
                 ? 'Masuk untuk Mengakses Form Pendaftaran Nikah'
                 : 'Portal Masuk Layanan Nikah Digital'}

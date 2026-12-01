@@ -24,7 +24,7 @@ import {
 } from '../utils/formatters';
 import type { JadwalPublik } from '../types/kua';
 
-const KUA_BANNER_SRC = '/src/assets/images/kua_batealit_banner_1796097255223.jpg';
+const KUA_BANNER_SRC = '/assets/aistudio/IMG_20250722_072952_08acce3c.jpg';
 
 const HARI_SINGKAT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 
@@ -179,12 +179,11 @@ export function DashboardPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-5 relative rounded-2xl overflow-hidden border border-slate-200 bg-emerald-950 min-h-[240px]">
+        <div className="lg:col-span-5 relative rounded-2xl overflow-hidden border border-slate-200 bg-emerald-950 aspect-[1376/768] lg:aspect-auto lg:min-h-[240px]">
           <img
             src={KUA_BANNER_SRC}
             alt="Gedung Kantor Urusan Agama Kecamatan Batealit Jepara"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover lg:h-full"
+            className="absolute inset-0 w-full h-full object-cover object-[center_58%]"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-transparent flex flex-col justify-end p-6 text-white">
             <p className="text-xs font-medium text-amber-300">
