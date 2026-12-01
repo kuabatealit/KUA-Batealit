@@ -2,11 +2,18 @@ import type {
   AlamatDetail,
   CatinData,
   DesaProfile,
+  KuaProfile,
   OrangTuaPerson,
   PendaftaranFormData,
 } from '../types/kua';
 import { ALAMAT_KANTOR_KUA_BATEALIT, getDefaultDesaProfile } from '../data/wilayah';
 import { composeAlamatLengkap, toIsoDateLocal } from './formatters';
+
+export const DEFAULT_KUA_PROFILE: KuaProfile = {
+  namaKepalaKua: '',
+  nipKepalaKua: '',
+  alamatKantorKua: ALAMAT_KANTOR_KUA_BATEALIT,
+};
 
 export function createDefaultAlamat(desa = 'Batealit'): AlamatDetail {
   const base = {
@@ -43,6 +50,7 @@ export function createDefaultCatin(
     statusPerkawinan: jenisKelamin === 'Laki-laki' ? 'Jejaka' : 'Perawan',
     istriKe: '',
     namaPasanganTerdahulu: '',
+    noHp: '',
   };
 }
 
@@ -105,6 +113,7 @@ export function createInitialPendaftaranForm(
       tempatAkad: 'Kantor KUA Kecamatan Batealit',
       desaAkad: profil.namaDesa,
       alamatAkad: ALAMAT_KANTOR_KUA_BATEALIT,
+      namaModin: '',
       masKawin: 'Seperangkat Alat Sholat Dan Uang Tunai Rp 500.000,-',
       pembayaranMasKawin: 'Tunai',
       lampiranTambahan7: '',

@@ -15,6 +15,7 @@ import { saveAs } from 'file-saver';
 import type {
   CatinData,
   DocTemplateKey,
+  KuaProfile,
   OrangTuaPair,
   PendaftaranFormData,
 } from '../types/kua';
@@ -137,6 +138,46 @@ function keyValueTable(rows: [string, string, string][]): Table {
   });
 }
 
+function wideLabelKeyValueTable(
+  rows: [string, string][],
+  opts?: { boldValue?: boolean; labelWidthPct?: number },
+): Table {
+  const labelWidth = opts?.labelWidthPct ?? 44;
+  const colonWidth = 3;
+  const valueWidth = 100 - labelWidth - colonWidth;
+  return new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: NO_BORDERS,
+    rows: rows.map(
+      ([label, val]) =>
+        new TableRow({
+          children: [
+            new TableCell({
+              width: { size: labelWidth, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [p(label, { after: 20 })],
+            }),
+            new TableCell({
+              width: { size: colonWidth, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [p(':', { after: 20 })],
+            }),
+            new TableCell({
+              width: { size: valueWidth, type: WidthType.PERCENTAGE },
+              borders: NO_BORDERS,
+              children: [
+                p(val || '................................................', {
+                  bold: opts?.boldValue,
+                  after: 20,
+                }),
+              ],
+            }),
+          ],
+        }),
+    ),
+  });
+}
+
 function twoColSignatureTable(
   leftLines: string[],
   rightLines: string[],
@@ -209,11 +250,14 @@ function buildModelN1Section(
       }),
       p('Nomor 473 Tahun 2020', { align: AlignmentType.RIGHT, size: SIZE_10PT, after: 20 }),
       p('Model N1', { align: AlignmentType.RIGHT, bold: true, after: 80 }),
-      keyValueTable([
-        ['', 'KANTOR DESA/KELURAHAN', profilDesa.namaDesa.toUpperCase()],
-        ['', 'KECAMATAN', profilDesa.kecamatan.toUpperCase()],
-        ['', 'KABUPATEN/KOTA', profilDesa.kabupaten.toUpperCase()],
-      ]),
+      wideLabelKeyValueTable(
+        [
+          ['KANTOR DESA/KELURAHAN', profilDesa.namaDesa.toUpperCase()],
+          ['KECAMATAN', profilDesa.kecamatan.toUpperCase()],
+          ['KABUPATEN/KOTA', profilDesa.kabupaten.toUpperCase()],
+        ],
+        { boldValue: true, labelWidthPct: 44 },
+      ),
       p('PENGANTAR NIKAH', {
         align: AlignmentType.CENTER,
         bold: true,
@@ -274,8 +318,22 @@ function buildModelN1Section(
   };
 }
 
-function buildModelN2Section(form: PendaftaranFormData): ISectionOptions {
+function buildModelN2Section(
+  form: PendaftaranFormData,
+  kuaProfile?: KuaProfile,
+): ISectionOptions {
   const { calonSuami, calonIstri, akadNikah, profilDesa } = form;
+  const namaKepalaKua = kuaProfile?.namaKepalaKua?.trim() || '';
+  const nipKepalaKua = kuaProfile?.nipKepalaKua?.trim() || '';
+  const leftSigLines = [
+    'Diterima tanggal : .............................',
+    'Yang menerima,',
+    'Kepala KUA Kecamatan Batealit',
+    '',
+    '',
+    namaKepalaKua ? namaKepalaKua : '( .......................................... )',
+    ...(namaKepalaKua && nipKepalaKua ? [`NIP. ${nipKepalaKua}`] : []),
+  ];
   return {
     properties: F4_PAGE_PROPERTIES,
     children: [
@@ -336,23 +394,21 @@ function buildModelN2Section(form: PendaftaranFormData): ISectionOptions {
         'Demikian permohonan ini kami sampaikan, kiranya dapat diperiksa, dihadiri dan dicatat sesuai dengan ketentuan peraturan perundang-undangan.',
         { align: AlignmentType.JUSTIFIED, after: 140 },
       ),
-      twoColSignatureTable(
+      twoColSignatureTable(leftSigLines, [
+        'Wassalam,',
+        'Pemohon',
+        '',
+        '',
+        '',
+        `( ${valOrDots(calonSuami.nama)} )`,
+      ]),
+      p('', { before: 160, after: 40 }),
+      wideLabelKeyValueTable(
         [
-          `Diterima tanggal : .............................`,
-          'Yang menerima,',
-          'Kepala KUA Kecamatan Batealit',
-          '',
-          '',
-          '( .......................................... )',
+          ['NO HP CATIN LAKI-LAKI', valOrDots(calonSuami.noHp)],
+          ['NO HP CATIN PEREMPUAN', valOrDots(calonIstri.noHp)],
         ],
-        [
-          'Wassalam,',
-          'Pemohon',
-          '',
-          '',
-          '',
-          `( ${valOrDots(calonSuami.nama)} )`,
-        ],
+        { labelWidthPct: 42 },
       ),
     ],
   };
@@ -862,6 +918,7 @@ function buildPernyataanBedaDataSection(form: PendaftaranFormData): ISectionOpti
 export async function exportSelectedDocumentsToWord(
   form: PendaftaranFormData,
   selectedKeys: DocTemplateKey[],
+  kuaProfile?: KuaProfile,
 ): Promise<void> {
   if (selectedKeys.length === 0) return;
 
@@ -890,7 +947,7 @@ export async function exportSelectedDocumentsToWord(
         );
         break;
       case 'n2':
-        sections.push(buildModelN2Section(form));
+        sections.push(buildModelN2Section(form, kuaProfile));
         break;
       case 'n4':
         sections.push(buildModelN4Section(form));

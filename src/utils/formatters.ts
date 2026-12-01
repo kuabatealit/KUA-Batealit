@@ -245,3 +245,50 @@ export function formatTtl(tempatLahir: string, tanggalLahir: string): string {
   const tgl = tanggalLahir ? formatTanggalIndonesia(tanggalLahir) : '..............';
   return `${tempat}, ${tgl}`;
 }
+
+export function sanitizePhone(input: string): string {
+  return input.replace(/[^0-9+\-\s]/g, '').slice(0, 22);
+}
+
+/**
+ * Converts an email address into a deterministic Firestore document ID that
+ * matches `^[a-zA-Z0-9_-]+$` for `admin_desa_registry/{emailKey}`.
+ */
+export function emailToRegistryId(email: string): string {
+  return email
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '_')
+    .slice(0, 120);
+}
+
+export const KUA_PROFILE_DESA_DOC_ID = 'kua_batealit';
+
+/**
+ * Encodes NIP Kepala KUA and Alamat Kantor KUA into the 250-char `alamatKantorDesa`
+ * field of `desa_profiles/kua_batealit` so it works seamlessly with existing Firestore rules.
+ */
+export function encodeKuaAlamatAndNip(nip: string, alamat: string): string {
+  const cleanNip = nip.trim().slice(0, 40);
+  const cleanAlamat = alamat.trim();
+  const prefix = `NIP:${cleanNip}||`;
+  const maxAlamatLen = Math.max(0, 250 - prefix.length);
+  return `${prefix}${cleanAlamat.slice(0, maxAlamatLen)}`;
+}
+
+export function decodeKuaAlamatAndNip(raw: string): {
+  nipKepalaKua: string;
+  alamatKantorKua: string;
+} {
+  if (!raw) {
+    return { nipKepalaKua: '', alamatKantorKua: '' };
+  }
+  const match = raw.match(/^NIP:([^|]*)\|\|([\s\S]*)$/);
+  if (!match) {
+    return { nipKepalaKua: '', alamatKantorKua: raw.trim() };
+  }
+  return {
+    nipKepalaKua: match[1].trim(),
+    alamatKantorKua: match[2].trim(),
+  };
+}

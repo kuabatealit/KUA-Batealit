@@ -2,6 +2,7 @@ import React from 'react';
 import type {
   CatinData,
   DocTemplateKey,
+  KuaProfile,
   OrangTuaPair,
   PendaftaranFormData,
 } from '../../types/kua';
@@ -72,20 +73,29 @@ function ModelN1View({
         <div style={{ fontWeight: 700, fontSize: '11pt', marginTop: '2pt' }}>Model N1</div>
       </div>
 
-      <table style={{ width: '100%', marginTop: '6pt', marginBottom: '6pt' }}>
+      <table
+        style={{
+          width: '100%',
+          borderCollapse: 'collapse',
+          marginTop: '6pt',
+          marginBottom: '6pt',
+        }}
+      >
         <tbody>
           <tr>
-            <td style={{ width: '160pt' }}>KANTOR DESA/KELURAHAN</td>
+            <td style={{ width: '198pt', whiteSpace: 'nowrap', paddingRight: '4pt' }}>
+              KANTOR DESA/KELURAHAN
+            </td>
             <td style={{ width: '12pt' }}>:</td>
             <td style={{ fontWeight: 700, textTransform: 'uppercase' }}>{profilDesa.namaDesa}</td>
           </tr>
           <tr>
-            <td>KECAMATAN</td>
+            <td style={{ whiteSpace: 'nowrap', paddingRight: '4pt' }}>KECAMATAN</td>
             <td>:</td>
             <td style={{ fontWeight: 700, textTransform: 'uppercase' }}>{profilDesa.kecamatan}</td>
           </tr>
           <tr>
-            <td>KABUPATEN/KOTA</td>
+            <td style={{ whiteSpace: 'nowrap', paddingRight: '4pt' }}>KABUPATEN/KOTA</td>
             <td>:</td>
             <td style={{ fontWeight: 700, textTransform: 'uppercase' }}>{profilDesa.kabupaten}</td>
           </tr>
@@ -173,8 +183,16 @@ function ModelN1View({
   );
 }
 
-function ModelN2View({ form }: { form: PendaftaranFormData }) {
+function ModelN2View({
+  form,
+  kuaProfile,
+}: {
+  form: PendaftaranFormData;
+  kuaProfile?: KuaProfile;
+}) {
   const { calonSuami, calonIstri, akadNikah, profilDesa } = form;
+  const namaKepalaKua = kuaProfile?.namaKepalaKua?.trim() || '';
+  const nipKepalaKua = kuaProfile?.nipKepalaKua?.trim() || '';
   return (
     <div className="f4-paper f4-print-page">
       <div className="header-meta" style={{ fontSize: '9.5pt', lineHeight: 1.25, textAlign: 'right' }}>
@@ -252,21 +270,57 @@ function ModelN2View({ form }: { form: PendaftaranFormData }) {
       <table style={{ width: '100%' }}>
         <tbody>
           <tr>
-            <td style={{ width: '50%', textAlign: 'center' }}>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>Diterima tanggal : .............................</div>
               <div>Yang menerima,</div>
               <div>Kepala KUA / PPN LN</div>
-              <div style={{ height: '56pt' }} />
-              <div>( ................................................. )</div>
+              <div style={{ height: '52pt' }} />
+              {namaKepalaKua ? (
+                <>
+                  <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                    {namaKepalaKua}
+                  </div>
+                  {nipKepalaKua && (
+                    <div style={{ fontSize: '10.5pt', marginTop: '1pt' }}>
+                      NIP. {nipKepalaKua}
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div>( ................................................. )</div>
+              )}
             </td>
-            <td style={{ width: '50%', textAlign: 'center' }}>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>Wassalam,</div>
               <div>Pemohon</div>
               <div>&nbsp;</div>
-              <div style={{ height: '56pt' }} />
+              <div style={{ height: '52pt' }} />
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(calonSuami.nama)}
               </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <table style={{ width: '100%', borderCollapse: 'collapse', marginTop: '24pt' }}>
+        <tbody>
+          <tr>
+            <td style={{ width: '185pt', whiteSpace: 'nowrap', padding: '2pt 4pt 2pt 0' }}>
+              NO HP CATIN LAKI-LAKI
+            </td>
+            <td style={{ width: '12pt', padding: '2pt 0' }}>:</td>
+            <td style={{ padding: '2pt 0' }}>
+              {calonSuami.noHp?.trim() || '....................................................'}
+            </td>
+          </tr>
+          <tr>
+            <td style={{ whiteSpace: 'nowrap', padding: '2pt 4pt 2pt 0' }}>
+              NO HP CATIN PEREMPUAN
+            </td>
+            <td style={{ padding: '2pt 0' }}>:</td>
+            <td style={{ padding: '2pt 0' }}>
+              {calonIstri.noHp?.trim() || '....................................................'}
             </td>
           </tr>
         </tbody>
@@ -1009,9 +1063,11 @@ function PernyataanBedaDataView({ form }: { form: PendaftaranFormData }) {
 export function DocumentTemplateRenderer({
   templateKey,
   form,
+  kuaProfile,
 }: {
   templateKey: DocTemplateKey;
   form: PendaftaranFormData;
+  kuaProfile?: KuaProfile;
 }) {
   switch (templateKey) {
     case 'n1_suami':
@@ -1033,7 +1089,7 @@ export function DocumentTemplateRenderer({
         />
       );
     case 'n2':
-      return <ModelN2View form={form} />;
+      return <ModelN2View form={form} kuaProfile={kuaProfile} />;
     case 'n4':
       return <ModelN4View form={form} />;
     case 'n5':

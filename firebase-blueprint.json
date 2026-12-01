@@ -119,6 +119,11 @@
           "minLength": 2,
           "maxLength": 120
         },
+        "namaModin": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nama Modin / Petugas Pembantu Pencatat Nikah (P3N) desa."
+        },
         "alamatAkad": {
           "type": "string",
           "minLength": 3,
@@ -283,6 +288,35 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "KuaProfile": {
+      "title": "KuaProfile",
+      "description": "Profil resmi Kantor Urusan Agama Kecamatan Batealit (Nama Kepala KUA, NIP, dan alamat kantor).",
+      "type": "object",
+      "properties": {
+        "namaKepalaKua": { "type": "string", "maxLength": 150 },
+        "nipKepalaKua": { "type": "string", "maxLength": 40 },
+        "alamatKantorKua": { "type": "string", "maxLength": 300 },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["namaKepalaKua", "nipKepalaKua", "alamatKantorKua", "updatedBy", "updatedAt"]
+    },
+    "AdminDesaRegistry": {
+      "title": "AdminDesaRegistry",
+      "description": "Daftar prapendaftaran akun Admin Desa oleh Admin KUA berdasarkan alamat email.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 120 },
+        "nama": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "desaId": { "type": "string", "minLength": 2, "maxLength": 60, "pattern": "^[a-z0-9_\\-]+$" },
+        "namaDesa": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "aktif": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "nama", "desaId", "namaDesa", "aktif", "createdBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -296,7 +330,7 @@
     },
     "/jadwal_publik/{docId}": {
       "schema": { "$ref": "#/entities/JadwalPublik" },
-      "description": "Jadwal pernikahan publik non-sensitif untuk dasbor kalender."
+      "description": "Jadwal pernikahan publik non-sensitif untuk dasbor kalender (termasuk nama Modin)."
     },
     "/jadwal_catatan_internal/{docId}": {
       "schema": { "$ref": "#/entities/JadwalCatatanInternal" },
@@ -305,6 +339,14 @@
     "/pendaftaran_nikah/{docId}": {
       "schema": { "$ref": "#/entities/PendaftaranNikah" },
       "description": "Dokumen lengkap pendaftaran nikah berisi PII/NIK yang dilindungi RBAC ketat."
+    },
+    "/kua_profile/{docId}": {
+      "schema": { "$ref": "#/entities/KuaProfile" },
+      "description": "Profil resmi Kepala KUA & NIP Kecamatan Batealit."
+    },
+    "/admin_desa_registry/{docId}": {
+      "schema": { "$ref": "#/entities/AdminDesaRegistry" },
+      "description": "Daftar penugasan email Admin Desa yang dikelola Admin KUA."
     }
   }
 }

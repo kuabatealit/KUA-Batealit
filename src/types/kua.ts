@@ -24,11 +24,32 @@ export interface DesaProfile {
   updatedAt?: unknown;
 }
 
+export interface KuaProfile {
+  namaKepalaKua: string;
+  nipKepalaKua: string;
+  alamatKantorKua: string;
+  updatedBy?: string;
+  updatedAt?: unknown;
+}
+
+export interface AdminDesaRegistryEntry {
+  id: string; // sanitized email key
+  email: string;
+  nama: string;
+  desaId: string;
+  namaDesa: string;
+  aktif: boolean;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 export interface JadwalPublik {
   id: string;
   namaCalonSuami: string;
   namaCalonIstri: string;
   namaWali: string;
+  namaModin?: string;
   alamatAkad: string;
   desaAkad: string;
   lokasiTipe: 'kua' | 'luar_kua';
@@ -76,6 +97,7 @@ export interface CatinData {
   statusPerkawinan: string; // Jejaka | Duda | Beristri | Perawan | Janda
   istriKe: string;
   namaPasanganTerdahulu: string;
+  noHp?: string;
 }
 
 export interface OrangTuaPerson {
@@ -121,6 +143,7 @@ export interface AkadNikahData {
   tempatAkad: string;
   desaAkad: string;
   alamatAkad: string;
+  namaModin?: string;
   masKawin: string;
   pembayaranMasKawin: 'Tunai' | 'Hutang';
   lampiranTambahan7: string;

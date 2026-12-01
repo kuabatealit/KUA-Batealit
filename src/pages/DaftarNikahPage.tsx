@@ -33,7 +33,7 @@ import {
   type PendaftaranNikahRecord,
 } from '../types/kua';
 import { createInitialPendaftaranForm } from '../utils/formDefaults';
-import { toTitleCase, validateNik } from '../utils/formatters';
+import { sanitizePhone, toTitleCase, validateNik } from '../utils/formatters';
 import {
   calculateMasaIddah,
   calculateUsiaPadaTanggal,
@@ -59,7 +59,7 @@ const STEPS: { step: FormStep; title: string; short: string }[] = [
 ];
 
 export function DaftarNikahPage() {
-  const { firebaseUser, profile, desaProfiles } = useAuth();
+  const { firebaseUser, profile, desaProfiles, kuaProfile } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -375,11 +375,12 @@ export function DaftarNikahPage() {
         updatedAt: serverTimestamp(),
       });
 
-      // Atomic write 2: Public calendar entry (strictly 4 non-PII display fields)
+      // Atomic write 2: Public calendar entry (strictly non-PII display fields)
       batch.set(jadwalRef, {
         namaCalonSuami: toTitleCase(form.calonSuami.nama.trim()),
         namaCalonIstri: toTitleCase(form.calonIstri.nama.trim()),
         namaWali: toTitleCase(form.waliNikah.nama.trim()),
+        namaModin: toTitleCase((form.akadNikah.namaModin || '').trim()),
         alamatAkad: form.akadNikah.alamatAkad.trim(),
         desaAkad: form.akadNikah.desaAkad.trim() || form.profilDesa.namaDesa,
         lokasiTipe: form.akadNikah.lokasiTipe,
@@ -429,7 +430,7 @@ export function DaftarNikahPage() {
     if (selectedDocs.length === 0) return;
     setExportingWord(true);
     try {
-      await exportSelectedDocumentsToWord(form, selectedDocs);
+      await exportSelectedDocumentsToWord(form, selectedDocs, kuaProfile);
     } finally {
       setExportingWord(false);
     }
@@ -1030,28 +1031,55 @@ export function DaftarNikahPage() {
               {akadCalInfo.totalNeptu}) · {akadCalInfo.jawaLengkap}
             </div>
 
-            <div>
-              <label
-                htmlFor="akad-alamat"
-                className="block text-xs font-medium text-slate-700 mb-1"
-              >
-                Alamat Lengkap Lokasi Akad Nikah<span className="text-red-600">*</span>
-              </label>
-              <input
-                id="akad-alamat"
-                type="text"
-                value={form.akadNikah.alamatAkad}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    akadNikah: {
-                      ...prev.akadNikah,
-                      alamatAkad: toTitleCase(e.target.value, true),
-                    },
-                  }))
-                }
-                className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="akad-alamat"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Alamat Lengkap Lokasi Akad Nikah<span className="text-red-600">*</span>
+                </label>
+                <input
+                  id="akad-alamat"
+                  type="text"
+                  value={form.akadNikah.alamatAkad}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      akadNikah: {
+                        ...prev.akadNikah,
+                        alamatAkad: toTitleCase(e.target.value, true),
+                      },
+                    }))
+                  }
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="akad-modin"
+                  className="block text-xs font-medium text-slate-700 mb-1"
+                >
+                  Nama Modin (Tampil di Dasbor Jadwal)
+                </label>
+                <input
+                  id="akad-modin"
+                  type="text"
+                  value={form.akadNikah.namaModin || ''}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      akadNikah: {
+                        ...prev.akadNikah,
+                        namaModin: toTitleCase(e.target.value, true),
+                      },
+                    }))
+                  }
+                  placeholder="Contoh: H. Moh. Ridwan"
+                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -1639,7 +1667,11 @@ export function DaftarNikahPage() {
                 }}
                 className="shadow-xl border border-slate-300 bg-white"
               >
-                <DocumentTemplateRenderer templateKey={previewDoc} form={form} />
+                <DocumentTemplateRenderer
+                  templateKey={previewDoc}
+                  form={form}
+                  kuaProfile={kuaProfile}
+                />
               </div>
             </div>
           </div>
@@ -1648,7 +1680,12 @@ export function DaftarNikahPage() {
           <div className="hidden" aria-hidden="true">
             <div ref={printAllContainerRef}>
               {selectedDocs.map((key) => (
-                <DocumentTemplateRenderer key={key} templateKey={key} form={form} />
+                <DocumentTemplateRenderer
+                  key={key}
+                  templateKey={key}
+                  form={form}
+                  kuaProfile={kuaProfile}
+                />
               ))}
             </div>
           </div>
@@ -1862,6 +1899,23 @@ function CatinSectionCard({
               </option>
             ))}
           </select>
+        </div>
+
+        <div>
+          <label
+            htmlFor={`${idPrefix}-nohp`}
+            className="block text-xs font-medium text-slate-700 mb-1"
+          >
+            No. HP / WhatsApp (Form N2)
+          </label>
+          <input
+            id={`${idPrefix}-nohp`}
+            type="tel"
+            value={data.noHp || ''}
+            onChange={(e) => onChange({ ...data, noHp: sanitizePhone(e.target.value) })}
+            placeholder="08xxxxxxxxxx"
+            className="w-full px-3 py-2 text-sm font-mono-tabular border border-slate-300 rounded-lg"
+          />
         </div>
 
         {data.statusPerkawinan === 'Beristri' && (

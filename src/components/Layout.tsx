@@ -179,7 +179,15 @@ export function Layout({ children }: { children: ReactNode }) {
                             className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
                           >
                             <Building2 className="w-4 h-4 text-slate-400" />
-                            Kelola Admin Desa
+                            Kelola Akun Admin Desa
+                          </Link>
+                          <Link
+                            to="/admin/profil"
+                            onClick={() => setAccountMenuOpen(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50"
+                          >
+                            <UserCheck className="w-4 h-4 text-slate-400" />
+                            Profil KUA &amp; Petinggi
                           </Link>
                         </>
                       )}
@@ -251,6 +259,13 @@ export function Layout({ children }: { children: ReactNode }) {
                   className="block px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-50"
                 >
                   Kelola Akun Admin Desa
+                </Link>
+                <Link
+                  to="/admin/profil"
+                  onClick={() => setMobileOpen(false)}
+                  className="block px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-50"
+                >
+                  Profil KUA &amp; Petinggi 11 Desa
                 </Link>
               </div>
             )}

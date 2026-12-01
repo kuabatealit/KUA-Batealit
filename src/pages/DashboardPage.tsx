@@ -11,6 +11,7 @@ import {
   List,
   MapPin,
   Sparkles,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react';
@@ -729,6 +730,15 @@ function SchedulePublicRow({
             <Users className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span>
               Wali: <strong className="font-medium text-slate-800">{item.namaWali}</strong>
+            </span>
+          </p>
+          <p className="text-xs text-slate-600 mt-1 flex items-center gap-1.5">
+            <UserCheck className="w-3.5 h-3.5 text-[#047857] shrink-0" />
+            <span>
+              Modin:{' '}
+              <strong className="font-medium text-slate-800">
+                {item.namaModin?.trim() || '-'}
+              </strong>
             </span>
           </p>
           <p className="text-xs text-slate-600 mt-1 flex items-start gap-1.5">

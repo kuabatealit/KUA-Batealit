@@ -41,6 +41,7 @@ export function AdminJadwalPage() {
   const [namaCalonSuami, setNamaCalonSuami] = useState('');
   const [namaCalonIstri, setNamaCalonIstri] = useState('');
   const [namaWali, setNamaWali] = useState('');
+  const [namaModin, setNamaModin] = useState('');
   const [tanggalAkad, setTanggalAkad] = useState(() => toIsoDateLocal(new Date()));
   const [jamAkad, setJamAkad] = useState('09:00');
   const [lokasiTipe, setLokasiTipe] = useState<'kua' | 'luar_kua'>('kua');
@@ -80,6 +81,7 @@ export function AdminJadwalPage() {
     setNamaCalonSuami('');
     setNamaCalonIstri('');
     setNamaWali('');
+    setNamaModin('');
     setTanggalAkad(toIsoDateLocal(new Date()));
     setJamAkad('09:00');
     setLokasiTipe('kua');
@@ -97,6 +99,7 @@ export function AdminJadwalPage() {
     const cleanSuami = toTitleCase(namaCalonSuami.trim());
     const cleanIstri = toTitleCase(namaCalonIstri.trim());
     const cleanWali = toTitleCase(namaWali.trim());
+    const cleanModin = toTitleCase(namaModin.trim());
     const cleanAlamat = toTitleCase(alamatAkad.trim());
 
     try {
@@ -105,6 +108,7 @@ export function AdminJadwalPage() {
           namaCalonSuami: cleanSuami,
           namaCalonIstri: cleanIstri,
           namaWali: cleanWali,
+          namaModin: cleanModin,
           alamatAkad: cleanAlamat,
           desaAkad,
           lokasiTipe,
@@ -139,6 +143,7 @@ export function AdminJadwalPage() {
           namaCalonSuami: cleanSuami,
           namaCalonIstri: cleanIstri,
           namaWali: cleanWali,
+          namaModin: cleanModin,
           alamatAkad: cleanAlamat,
           desaAkad,
           lokasiTipe,
@@ -177,6 +182,7 @@ export function AdminJadwalPage() {
     setNamaCalonSuami(item.namaCalonSuami);
     setNamaCalonIstri(item.namaCalonIstri);
     setNamaWali(item.namaWali);
+    setNamaModin(item.namaModin || '');
     setTanggalAkad(item.tanggalAkad);
     setJamAkad(item.jamAkad);
     setLokasiTipe(item.lokasiTipe);
@@ -209,6 +215,7 @@ export function AdminJadwalPage() {
             item.namaCalonSuami.toLowerCase().includes(q) ||
             item.namaCalonIstri.toLowerCase().includes(q) ||
             item.namaWali.toLowerCase().includes(q) ||
+            (item.namaModin || '').toLowerCase().includes(q) ||
             item.alamatAkad.toLowerCase().includes(q)
           );
         }
@@ -310,6 +317,23 @@ export function AdminJadwalPage() {
               required
               value={namaWali}
               onChange={(e) => setNamaWali(toTitleCase(e.target.value, true))}
+              className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="mj-modin"
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
+              Nama Modin (Tampil di Dasbor Publik)
+            </label>
+            <input
+              id="mj-modin"
+              type="text"
+              value={namaModin}
+              onChange={(e) => setNamaModin(toTitleCase(e.target.value, true))}
+              placeholder="Contoh: K.H. Moh. Ridwan"
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
             />
           </div>
@@ -510,7 +534,8 @@ export function AdminJadwalPage() {
                       {item.namaCalonSuami} &amp; {item.namaCalonIstri}
                     </p>
                     <p className="text-xs text-slate-600">
-                      Wali: {item.namaWali} · {item.alamatAkad}
+                      Wali: {item.namaWali} · Modin: {item.namaModin?.trim() || '-'} ·{' '}
+                      {item.alamatAkad}
                     </p>
                     {notesMap[item.id] && (
                       <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1 mt-1">

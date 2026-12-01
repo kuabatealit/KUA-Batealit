@@ -1,11 +1,12 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CalendarPlus, FileCheck2, Users } from 'lucide-react';
+import { CalendarPlus, FileCheck2, UserCog, Users } from 'lucide-react';
 
 const ADMIN_TABS = [
   { to: '/admin/jadwal', label: 'Input Jadwal Manual', icon: CalendarPlus },
   { to: '/admin/pendaftaran', label: 'Verifikasi & Arsip KUA', icon: FileCheck2 },
-  { to: '/admin/desa', label: 'Kelola Akun & 11 Desa', icon: Users },
+  { to: '/admin/desa', label: 'Kelola Akun Admin Desa', icon: Users },
+  { to: '/admin/profil', label: 'Profil KUA & Petinggi', icon: UserCog },
 ];
 
 export function AdminSubNav() {

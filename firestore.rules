@@ -62,6 +62,20 @@ service cloud.firestore {
         currentUserData().desaId == desaId;
     }
 
+    function userEmailRegistryId() {
+      return request.auth.token.email.lower().replace('[^a-z0-9]', '_');
+    }
+
+    function isPreRegisteredAdminDesa(desaId) {
+      return isVerifiedUser() &&
+        desaId is string &&
+        desaId.size() >= 2 &&
+        exists(/databases/$(database)/documents/admin_desa_registry/$(userEmailRegistryId())) &&
+        get(/databases/$(database)/documents/admin_desa_registry/$(userEmailRegistryId())).data.aktif == true &&
+        get(/databases/$(database)/documents/admin_desa_registry/$(userEmailRegistryId())).data.email == request.auth.token.email.lower() &&
+        get(/databases/$(database)/documents/admin_desa_registry/$(userEmailRegistryId())).data.desaId == desaId;
+    }
+
     // ── Validation Blueprints (Pillar 2) ──
     function isValidUserProfile(data) {
       return data.keys().hasAll(['email', 'nama', 'role', 'aktif', 'createdAt', 'updatedAt']) &&
@@ -100,13 +114,14 @@ service cloud.firestore {
           'rolePengisi', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'alamatAkad', 'desaAkad',
+          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'namaModin', 'alamatAkad', 'desaAkad',
           'lokasiTipe', 'tanggalAkad', 'jamAkad', 'sumber', 'pendaftaranId',
           'createdBy', 'rolePengisi', 'createdAt', 'updatedAt'
         ]) &&
         data.namaCalonSuami is string && data.namaCalonSuami.size() >= 2 && data.namaCalonSuami.size() <= 120 &&
         data.namaCalonIstri is string && data.namaCalonIstri.size() >= 2 && data.namaCalonIstri.size() <= 120 &&
         data.namaWali is string && data.namaWali.size() >= 2 && data.namaWali.size() <= 120 &&
+        (!('namaModin' in data) || (data.namaModin is string && data.namaModin.size() <= 120)) &&
         data.alamatAkad is string && data.alamatAkad.size() >= 3 && data.alamatAkad.size() <= 300 &&
         data.desaAkad is string && data.desaAkad.size() >= 2 && data.desaAkad.size() <= 80 &&
         data.lokasiTipe in ['kua', 'luar_kua'] &&
@@ -116,6 +131,29 @@ service cloud.firestore {
         (!('pendaftaranId' in data) || (data.pendaftaranId is string && data.pendaftaranId.size() <= 128)) &&
         data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
         data.rolePengisi in ['umum', 'admin_desa', 'admin_kua'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKuaProfile(data) {
+      return data.keys().hasAll(['namaKepalaKua', 'nipKepalaKua', 'alamatKantorKua', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['namaKepalaKua', 'nipKepalaKua', 'alamatKantorKua', 'updatedBy', 'updatedAt']) &&
+        data.namaKepalaKua is string && data.namaKepalaKua.size() <= 150 &&
+        data.nipKepalaKua is string && data.nipKepalaKua.size() <= 40 &&
+        data.alamatKantorKua is string && data.alamatKantorKua.size() <= 300 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminDesaRegistry(data) {
+      return data.keys().hasAll(['email', 'nama', 'desaId', 'namaDesa', 'aktif', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'nama', 'desaId', 'namaDesa', 'aktif', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 120 &&
+        data.desaId is string && data.desaId.size() >= 2 && data.desaId.size() <= 60 && data.desaId.matches('^[a-z0-9_\\-]+$') &&
+        data.namaDesa is string && data.namaDesa.size() >= 2 && data.namaDesa.size() <= 80 &&
+        data.aktif is bool &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -179,7 +217,8 @@ service cloud.firestore {
         incoming().updatedAt == request.time &&
         (
           incoming().role == 'umum' ||
-          (incoming().role == 'admin_kua' && isBootstrapAdmin())
+          (incoming().role == 'admin_kua' && isBootstrapAdmin()) ||
+          (incoming().role == 'admin_desa' && isPreRegisteredAdminDesa(incoming().desaId))
         );
 
       allow update: if isVerifiedUser() &&
@@ -264,7 +303,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'alamatAkad', 'desaAkad',
+          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'namaModin', 'alamatAkad', 'desaAkad',
           'lokasiTipe', 'tanggalAkad', 'jamAkad', 'updatedAt'
         ]);
 
@@ -359,6 +398,58 @@ service cloud.firestore {
           isAdminKua() ||
           (existing().createdBy == request.auth.uid && existing().statusVerifikasi != 'terverifikasi')
         );
+    }
+
+    // ── Collection 6: kua_profile/{docId} (Public Institutional Profile, Admin KUA Write) ──
+    match /kua_profile/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+
+      allow create: if isAdminKua() &&
+        isValidId(docId) &&
+        isValidKuaProfile(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdminKua() &&
+        isValidId(docId) &&
+        isValidKuaProfile(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaKepalaKua', 'nipKepalaKua', 'alamatKantorKua', 'updatedBy', 'updatedAt'
+        ]);
+
+      allow delete: if isAdminKua() && isValidId(docId);
+    }
+
+    // ── Collection 7: admin_desa_registry/{docId} (Pre-Registered Admin Desa Emails) ──
+    match /admin_desa_registry/{docId} {
+      allow get: if isValidId(docId) && (
+        isAdminKua() ||
+        (isVerifiedUser() && docId == userEmailRegistryId())
+      );
+      allow list: if isAdminKua();
+
+      allow create: if isAdminKua() &&
+        isValidId(docId) &&
+        isValidAdminDesaRegistry(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdminKua() &&
+        isValidId(docId) &&
+        isValidAdminDesaRegistry(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'nama', 'desaId', 'namaDesa', 'aktif', 'updatedAt'
+        ]);
+
+      allow delete: if isAdminKua() && isValidId(docId);
     }
   }
 }

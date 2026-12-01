@@ -19,6 +19,7 @@ import {
 import {
   collection,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
@@ -30,8 +31,20 @@ import { auth, BOOTSTRAP_ADMIN_EMAIL, db, googleProvider } from '../lib/firebase
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
 import { buildIllustrativeSchedules } from '../lib/demo-seed';
 import { DESA_BATEALIT, getDefaultDesaProfile } from '../data/wilayah';
-import type { DesaProfile, JadwalPublik, UserProfile } from '../types/kua';
-import { toTitleCase } from '../utils/formatters';
+import { DEFAULT_KUA_PROFILE } from '../utils/formDefaults';
+import type {
+  AdminDesaRegistryEntry,
+  DesaProfile,
+  JadwalPublik,
+  KuaProfile,
+  UserProfile,
+} from '../types/kua';
+import {
+  decodeKuaAlamatAndNip,
+  emailToRegistryId,
+  KUA_PROFILE_DESA_DOC_ID,
+  toTitleCase,
+} from '../utils/formatters';
 
 interface AuthContextValue {
   firebaseUser: User | null;
@@ -42,6 +55,7 @@ interface AuthContextValue {
   isUsingIllustrativeJadwal: boolean;
   jadwalLoading: boolean;
   desaProfiles: Record<string, DesaProfile>;
+  kuaProfile: KuaProfile;
   loginWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (nama: string, email: string, password: string) => Promise<{ needsVerification: boolean }>;
@@ -73,6 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     return initial;
   });
+  const [kuaProfile, setKuaProfile] = useState<KuaProfile>(DEFAULT_KUA_PROFILE);
 
   // Subscribe to public wedding schedules (real-time, publicly readable, zero PII)
   useEffect(() => {
@@ -100,21 +115,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // Subscribe to official 11-village profiles (public non-PII Kop Surat & Petinggi)
+  // Subscribe to official 11-village profiles + KUA institutional profile (public non-PII)
   useEffect(() => {
     const path = 'desa_profiles';
     const unsubscribe = onSnapshot(
       collection(db, path),
       (snapshot) => {
         if (snapshot.empty) return;
+        let nextKuaProfile: KuaProfile | null = null;
         setDesaProfiles((prev) => {
           const next = { ...prev };
           for (const d of snapshot.docs) {
             const data = d.data() as DesaProfile;
+            if (d.id === KUA_PROFILE_DESA_DOC_ID) {
+              const decoded = decodeKuaAlamatAndNip(data.alamatKantorDesa || '');
+              nextKuaProfile = {
+                namaKepalaKua: data.namaPetinggi || '',
+                nipKepalaKua: decoded.nipKepalaKua,
+                alamatKantorKua:
+                  decoded.alamatKantorKua || DEFAULT_KUA_PROFILE.alamatKantorKua,
+                updatedBy: data.updatedBy,
+                updatedAt: data.updatedAt,
+              };
+              continue;
+            }
             next[d.id] = { ...getDefaultDesaProfile(d.id), ...data, desaId: d.id };
           }
           return next;
         });
+        if (nextKuaProfile) {
+          setKuaProfile(nextKuaProfile);
+        }
       },
       (error) => {
         try {
@@ -164,13 +195,45 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             });
             setAuthLoading(false);
           } else if (user.emailVerified && user.email) {
+            // Check if Admin KUA pre-registered this email as an Admin Desa
+            let assignedRole: 'umum' | 'admin_desa' | 'admin_kua' = isBootstrapAdmin
+              ? 'admin_kua'
+              : 'umum';
+            let assignedDesaId = '';
+            let assignedNamaDesa = '';
+            let assignedNama = toTitleCase(
+              user.displayName || user.email.split('@')[0] || 'Pengguna',
+            );
+
+            if (!isBootstrapAdmin) {
+              try {
+                const emailKey = emailToRegistryId(user.email);
+                const regSnap = await getDoc(doc(db, 'admin_desa_registry', emailKey));
+                if (regSnap.exists()) {
+                  const regData = regSnap.data() as Omit<AdminDesaRegistryEntry, 'id'>;
+                  if (
+                    regData.aktif === true &&
+                    regData.email.toLowerCase() === user.email.toLowerCase() &&
+                    regData.desaId
+                  ) {
+                    assignedRole = 'admin_desa';
+                    assignedDesaId = regData.desaId;
+                    assignedNamaDesa = regData.namaDesa || '';
+                    if (regData.nama) assignedNama = regData.nama;
+                  }
+                }
+              } catch {
+                // Non-admin_desa emails are expected to fail or not exist
+              }
+            }
+
             // Auto-provision verified user profile document
             const newProfilePayload = {
               email: user.email,
-              nama: toTitleCase(user.displayName || user.email.split('@')[0] || 'Pengguna'),
-              role: isBootstrapAdmin ? 'admin_kua' : 'umum',
-              desaId: '',
-              namaDesa: '',
+              nama: assignedNama,
+              role: assignedRole,
+              desaId: assignedDesaId,
+              namaDesa: assignedNamaDesa,
               namaPetinggi: '',
               alamatKantorDesa: '',
               aktif: true,
@@ -189,7 +252,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 uid: user.uid,
                 email: user.email,
                 nama: newProfilePayload.nama,
-                role: isBootstrapAdmin ? 'admin_kua' : 'umum',
+                role: assignedRole,
+                desaId: assignedDesaId,
+                namaDesa: assignedNamaDesa,
                 aktif: true,
               });
               setAuthLoading(false);
@@ -290,6 +355,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isUsingIllustrativeJadwal,
     jadwalLoading,
     desaProfiles,
+    kuaProfile,
     loginWithGoogle,
     loginWithEmail,
     registerWithEmail,

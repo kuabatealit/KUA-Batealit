@@ -13,6 +13,7 @@ import { ProfilDesaPage } from './pages/ProfilDesaPage';
 import { AdminJadwalPage } from './pages/AdminJadwalPage';
 import { AdminPendaftaranPage } from './pages/AdminPendaftaranPage';
 import { AdminDesaManagePage } from './pages/AdminDesaManagePage';
+import { ProfilKuaPage } from './pages/ProfilKuaPage';
 import { PanduanDeployPage } from './pages/PanduanDeployPage';
 
 export default function App() {
@@ -78,6 +79,14 @@ export default function App() {
                 element={
                   <RoleRoute role="admin_kua">
                     <AdminDesaManagePage />
+                  </RoleRoute>
+                }
+              />
+              <Route
+                path="/admin/profil"
+                element={
+                  <RoleRoute role="admin_kua">
+                    <ProfilKuaPage />
                   </RoleRoute>
                 }
               />

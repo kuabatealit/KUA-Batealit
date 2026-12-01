@@ -1,8 +1,14 @@
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   composeAlamatLengkap,
+  decodeKuaAlamatAndNip,
+  emailToRegistryId,
+  encodeKuaAlamatAndNip,
   sanitizeNik,
+  sanitizePhone,
   toTitleCase,
   validateNik,
 } from './formatters';
@@ -14,6 +20,8 @@ import {
   shouldRecommendN5,
   WALI_NASAB_URUTAN,
 } from './calculators';
+import { createInitialPendaftaranForm } from './formDefaults';
+import { DocumentTemplateRenderer } from '../components/documents/DocumentTemplates';
 
 test('toTitleCase capitalizes each word while preserving standard Indonesian acronyms', () => {
   assert.equal(
@@ -29,6 +37,22 @@ test('NIK sanitization and strict 16-digit validation', () => {
   assert.equal(validateNik('332008123456789').isValid, false);
   assert.equal(validateNik('33200812345678901').isValid, false);
   assert.equal(validateNik('').isValid, false);
+});
+
+test('sanitizePhone, emailToRegistryId, and KUA NIP+address encoding round-trip safely', () => {
+  assert.equal(sanitizePhone('0812-3456-7890 (WA)'), '0812-3456-7890 ');
+  assert.equal(sanitizePhone('+62 812 3456 7890 abc'), '+62 812 3456 7890 ');
+  assert.equal(emailToRegistryId('  Petugas.Batealit@Gmail.com '), 'petugas_batealit_gmail_com');
+  assert.match(emailToRegistryId('admin-desa+1@kua.go.id'), /^[a-z0-9_]+$/);
+
+  const encoded = encodeKuaAlamatAndNip(
+    '19750512 200003 1 002',
+    'Jl. Raya Mindahan - Batealit KM 8, Jepara',
+  );
+  assert.ok(encoded.length <= 250);
+  const decoded = decodeKuaAlamatAndNip(encoded);
+  assert.equal(decoded.nipKepalaKua, '19750512 200003 1 002');
+  assert.equal(decoded.alamatKantorKua, 'Jl. Raya Mindahan - Batealit KM 8, Jepara');
 });
 
 test('composeAlamatLengkap generates official Indonesian address format', () => {
@@ -144,4 +168,37 @@ test('Kalkulator Usia Catin enforces UU No. 16 Tahun 2019 thresholds', () => {
 
   assert.equal(shouldRecommendN5('2000-01-15', '2006-10-01', '2026-12-14'), true);
   assert.equal(shouldRecommendN5('2000-01-15', '2001-03-20', '2026-12-14'), false);
+});
+
+test('Model N1 renders KANTOR DESA/KELURAHAN on a single non-wrapping line aligned with KECAMATAN and KABUPATEN/KOTA', () => {
+  const form = createInitialPendaftaranForm();
+  const html = renderToStaticMarkup(
+    React.createElement(DocumentTemplateRenderer, { templateKey: 'n1_suami', form }),
+  );
+  assert.match(html, /width:198pt;white-space:nowrap[^>]*>KANTOR DESA\/KELURAHAN<\/td>/);
+  assert.match(html, /white-space:nowrap[^>]*>KECAMATAN<\/td><td>:<\/td>/);
+  assert.match(html, /white-space:nowrap[^>]*>KABUPATEN\/KOTA<\/td><td>:<\/td>/);
+});
+
+test('Model N2 renders NO HP CATIN LAKI-LAKI, NO HP CATIN PEREMPUAN, and Kepala KUA + NIP', () => {
+  const form = createInitialPendaftaranForm();
+  form.calonSuami.noHp = '081234567890';
+  form.calonIstri.noHp = '085678901234';
+  const html = renderToStaticMarkup(
+    React.createElement(DocumentTemplateRenderer, {
+      templateKey: 'n2',
+      form,
+      kuaProfile: {
+        namaKepalaKua: 'H. Ahmad Sholihin, S.Ag., M.H.',
+        nipKepalaKua: '19750512 200003 1 002',
+        alamatKantorKua: 'Jl. Raya Batealit KM 8, Jepara',
+      },
+    }),
+  );
+  assert.ok(html.includes('H. Ahmad Sholihin, S.Ag., M.H.'));
+  assert.ok(html.includes('NIP. 19750512 200003 1 002'));
+  assert.ok(html.includes('NO HP CATIN LAKI-LAKI'));
+  assert.ok(html.includes('081234567890'));
+  assert.ok(html.includes('NO HP CATIN PEREMPUAN'));
+  assert.ok(html.includes('085678901234'));
 });
