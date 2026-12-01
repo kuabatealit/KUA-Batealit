@@ -1,0 +1,147 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  composeAlamatLengkap,
+  sanitizeNik,
+  toTitleCase,
+  validateNik,
+} from './formatters';
+import { getCalendarDetailForIsoDate, getPasaranJawa } from './calendars';
+import {
+  calculateMasaIddah,
+  calculateUsiaPadaTanggal,
+  determineWaliNikah,
+  shouldRecommendN5,
+  WALI_NASAB_URUTAN,
+} from './calculators';
+
+test('toTitleCase capitalizes each word while preserving standard Indonesian acronyms', () => {
+  assert.equal(
+    toTitleCase('ahmad fauzi wni di kua batealit rt 02 rw 01 ktp kk sptjm'),
+    'Ahmad Fauzi WNI Di KUA Batealit RT 02 RW 01 KTP KK SPTJM',
+  );
+  assert.equal(toTitleCase('dukuh krajan ', true), 'Dukuh Krajan ');
+});
+
+test('NIK sanitization and strict 16-digit validation', () => {
+  assert.equal(sanitizeNik('3320-0812-3456-7890-99'), '3320081234567890');
+  assert.equal(validateNik('3320081234567890').isValid, true);
+  assert.equal(validateNik('332008123456789').isValid, false);
+  assert.equal(validateNik('33200812345678901').isValid, false);
+  assert.equal(validateNik('').isValid, false);
+});
+
+test('composeAlamatLengkap generates official Indonesian address format', () => {
+  const result = composeAlamatLengkap({
+    provinsi: 'Jawa Tengah',
+    kabupaten: 'Kabupaten Jepara',
+    kecamatan: 'Batealit',
+    desa: 'Batealit',
+    jalanDukuh: 'dukuh krajan',
+    rt: '2',
+    rw: '1',
+  });
+  assert.equal(
+    result,
+    'Dukuh Krajan RT 02 RW 01, Desa Batealit, Kecamatan Batealit, Kabupaten Jepara, Provinsi Jawa Tengah',
+  );
+});
+
+test('Javanese Pasaran and Weton/Neptu match known historical dates', () => {
+  // 17 Agustus 1945 = Jumat Legi (Neptu: Jumat 6 + Legi 5 = 11)
+  assert.equal(getPasaranJawa(1945, 8, 17), 'Legi');
+  const proklamasi = getCalendarDetailForIsoDate('1945-08-17');
+  assert.equal(proklamasi.wetonLabel, 'Jumat Legi');
+  assert.equal(proklamasi.neptuHari, 6);
+  assert.equal(proklamasi.neptuPasaran, 5);
+  assert.equal(proklamasi.totalNeptu, 11);
+
+  // 1 Januari 2024 = Senin Pahing (Neptu: Senin 4 + Pahing 9 = 13)
+  assert.equal(getPasaranJawa(2024, 1, 1), 'Pahing');
+  const jan2024 = getCalendarDetailForIsoDate('2024-01-01');
+  assert.equal(jan2024.wetonLabel, 'Senin Pahing');
+  assert.equal(jan2024.totalNeptu, 13);
+  assert.ok(jan2024.hijriyahLengkap.endsWith(' H'));
+  assert.ok(jan2024.jawaLengkap.endsWith(' Jw'));
+});
+
+test('Kalkulator Masa Iddah follows KHI Pasal 153 accurately', () => {
+  // Cerai Hidup + Qabla Dukhul => 0 hari
+  const qabla = calculateMasaIddah({
+    jenisPerceraian: 'cerai_hidup',
+    kondisiIstri: 'qabla_dukhul',
+    tanggalPeristiwa: '2026-10-01',
+    tanggalRencanaAkad: '2026-10-02',
+  });
+  assert.equal(qabla.durasiHari, 0);
+  assert.equal(qabla.statusAkad, 'boleh');
+
+  // Cerai Hidup + Masih Haid => 90 hari
+  const haidBelum = calculateMasaIddah({
+    jenisPerceraian: 'cerai_hidup',
+    kondisiIstri: 'masih_haid',
+    tanggalPeristiwa: '2026-09-01',
+    tanggalRencanaAkad: '2026-11-15',
+  });
+  assert.equal(haidBelum.durasiHari, 90);
+  assert.equal(haidBelum.tanggalBerakhirIso, '2026-11-30');
+  assert.equal(haidBelum.statusAkad, 'belum_boleh');
+
+  // Cerai Mati => 130 hari (4 bulan 10 hari)
+  const wafatBoleh = calculateMasaIddah({
+    jenisPerceraian: 'cerai_mati',
+    kondisiIstri: 'tidak_haid',
+    tanggalPeristiwa: '2026-06-01',
+    tanggalRencanaAkad: '2026-10-15',
+  });
+  assert.equal(wafatBoleh.durasiHari, 130);
+  assert.equal(wafatBoleh.tanggalBerakhirIso, '2026-10-09');
+  assert.equal(wafatBoleh.statusAkad, 'boleh');
+
+  // Sedang Hamil => sampai melahirkan
+  const hamil = calculateMasaIddah({
+    jenisPerceraian: 'cerai_mati',
+    kondisiIstri: 'sedang_hamil',
+    tanggalPeristiwa: '2026-09-01',
+    tanggalRencanaAkad: '2026-12-20',
+  });
+  assert.equal(hamil.statusAkad, 'menunggu_melahirkan');
+});
+
+test('Kalkulator Wali Nikah resolves ordered Wali Nasab and Wali Hakim', () => {
+  const ayah = determineWaliNikah({ ayah_kandung: 'ya' });
+  assert.equal(ayah?.jenisWali, 'nasab');
+  assert.equal(ayah?.statusWali, 'Ayah Kandung');
+
+  const adhol = determineWaliNikah({ ayah_kandung: 'adhol' });
+  assert.equal(adhol?.jenisWali, 'hakim');
+  assert.equal(adhol?.butuhPenetapanPA, true);
+
+  const allTidak: Record<string, 'tidak'> = {};
+  for (const r of WALI_NASAB_URUTAN) allTidak[r.id] = 'tidak';
+  const hakim = determineWaliNikah(allTidak);
+  assert.equal(hakim?.jenisWali, 'hakim');
+  assert.ok(hakim?.statusWali.includes('Kepala KUA Kecamatan Batealit'));
+});
+
+test('Kalkulator Usia Catin enforces UU No. 16 Tahun 2019 thresholds', () => {
+  const dibawah19 = calculateUsiaPadaTanggal('2008-05-10', '2026-12-14');
+  assert.equal(dibawah19.years, 18);
+  assert.equal(dibawah19.kategori, 'dispensasi');
+  assert.equal(dibawah19.wajibDispensasi, true);
+  assert.equal(dibawah19.wajibN5, true);
+
+  const antara19dan21 = calculateUsiaPadaTanggal('2006-10-01', '2026-12-14');
+  assert.equal(antara19dan21.years, 20);
+  assert.equal(antara19dan21.kategori, 'izin_ortu');
+  assert.equal(antara19dan21.wajibN5, true);
+  assert.equal(antara19dan21.wajibDispensasi, false);
+
+  const dewasa = calculateUsiaPadaTanggal('2000-01-15', '2026-12-14');
+  assert.equal(dewasa.years, 26);
+  assert.equal(dewasa.kategori, 'dewasa');
+  assert.equal(dewasa.wajibN5, false);
+
+  assert.equal(shouldRecommendN5('2000-01-15', '2006-10-01', '2026-12-14'), true);
+  assert.equal(shouldRecommendN5('2000-01-15', '2001-03-20', '2026-12-14'), false);
+});

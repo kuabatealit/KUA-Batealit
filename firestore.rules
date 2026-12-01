@@ -1,0 +1,364 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Global Primitives ──
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'kuabatealitjpr@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdminKua() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        userDocExists() &&
+        currentUserData().role == 'admin_kua' &&
+        currentUserData().aktif == true
+      );
+    }
+
+    function isAdminDesaFor(desaId) {
+      return isVerifiedUser() &&
+        desaId is string &&
+        desaId.size() >= 2 &&
+        userDocExists() &&
+        currentUserData().role == 'admin_desa' &&
+        currentUserData().aktif == true &&
+        currentUserData().desaId == desaId;
+    }
+
+    // ── Validation Blueprints (Pillar 2) ──
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['email', 'nama', 'role', 'aktif', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'email', 'nama', 'role', 'desaId', 'namaDesa',
+          'namaPetinggi', 'alamatKantorDesa', 'aktif', 'createdAt', 'updatedAt'
+        ]) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.nama is string && data.nama.size() >= 2 && data.nama.size() <= 120 &&
+        data.role in ['umum', 'admin_desa', 'admin_kua'] &&
+        data.aktif is bool &&
+        (!('desaId' in data) || (data.desaId is string && data.desaId.size() <= 60 && data.desaId.matches('^[a-z0-9_\\-]*$'))) &&
+        (!('namaDesa' in data) || (data.namaDesa is string && data.namaDesa.size() <= 80)) &&
+        (!('namaPetinggi' in data) || (data.namaPetinggi is string && data.namaPetinggi.size() <= 120)) &&
+        (!('alamatKantorDesa' in data) || (data.alamatKantorDesa is string && data.alamatKantorDesa.size() <= 250)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDesaProfile(data) {
+      return data.keys().hasAll(['desaId', 'namaDesa', 'alamatKantorDesa', 'namaPetinggi', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['desaId', 'namaDesa', 'alamatKantorDesa', 'namaPetinggi', 'kodePos', 'updatedBy', 'updatedAt']) &&
+        data.desaId is string && data.desaId.size() >= 2 && data.desaId.size() <= 60 && data.desaId.matches('^[a-z0-9_\\-]+$') &&
+        data.namaDesa is string && data.namaDesa.size() >= 2 && data.namaDesa.size() <= 80 &&
+        data.alamatKantorDesa is string && data.alamatKantorDesa.size() <= 250 &&
+        data.namaPetinggi is string && data.namaPetinggi.size() <= 120 &&
+        (!('kodePos' in data) || (data.kodePos is string && data.kodePos.size() <= 10)) &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidJadwalPublik(data) {
+      return data.keys().hasAll([
+          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'alamatAkad', 'desaAkad',
+          'lokasiTipe', 'tanggalAkad', 'jamAkad', 'sumber', 'createdBy',
+          'rolePengisi', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'alamatAkad', 'desaAkad',
+          'lokasiTipe', 'tanggalAkad', 'jamAkad', 'sumber', 'pendaftaranId',
+          'createdBy', 'rolePengisi', 'createdAt', 'updatedAt'
+        ]) &&
+        data.namaCalonSuami is string && data.namaCalonSuami.size() >= 2 && data.namaCalonSuami.size() <= 120 &&
+        data.namaCalonIstri is string && data.namaCalonIstri.size() >= 2 && data.namaCalonIstri.size() <= 120 &&
+        data.namaWali is string && data.namaWali.size() >= 2 && data.namaWali.size() <= 120 &&
+        data.alamatAkad is string && data.alamatAkad.size() >= 3 && data.alamatAkad.size() <= 300 &&
+        data.desaAkad is string && data.desaAkad.size() >= 2 && data.desaAkad.size() <= 80 &&
+        data.lokasiTipe in ['kua', 'luar_kua'] &&
+        data.tanggalAkad is string && data.tanggalAkad.size() == 10 && data.tanggalAkad.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.jamAkad is string && data.jamAkad.size() == 5 && data.jamAkad.matches('^[0-2][0-9]:[0-5][0-9]$') &&
+        data.sumber in ['form_online', 'manual_admin'] &&
+        (!('pendaftaranId' in data) || (data.pendaftaranId is string && data.pendaftaranId.size() <= 128)) &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.rolePengisi in ['umum', 'admin_desa', 'admin_kua'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCatatanInternal(data) {
+      return data.keys().hasAll(['jadwalId', 'catatan', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['jadwalId', 'catatan', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.jadwalId is string && data.jadwalId.size() >= 1 && data.jadwalId.size() <= 128 &&
+        data.catatan is string && data.catatan.size() <= 1000 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPendaftaran(data) {
+      return data.keys().hasAll([
+          'calonSuami', 'calonIstri', 'orangTuaSuami', 'orangTuaIstri',
+          'waliNikah', 'akadNikah', 'suratKuasa', 'pernyataanBedaData',
+          'profilDesa', 'desaId', 'createdBy', 'rolePengisi',
+          'statusVerifikasi', 'catatanVerifikasi', 'jadwalPublikId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'calonSuami', 'calonIstri', 'orangTuaSuami', 'orangTuaIstri',
+          'waliNikah', 'akadNikah', 'suratKuasa', 'pernyataanBedaData',
+          'profilDesa', 'desaId', 'createdBy', 'rolePengisi',
+          'statusVerifikasi', 'catatanVerifikasi', 'jadwalPublikId',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.calonSuami is map &&
+        data.calonIstri is map &&
+        data.orangTuaSuami is map &&
+        data.orangTuaIstri is map &&
+        data.waliNikah is map &&
+        data.akadNikah is map &&
+        data.suratKuasa is map &&
+        data.pernyataanBedaData is map &&
+        data.profilDesa is map &&
+        data.desaId is string && data.desaId.size() <= 60 && data.desaId.matches('^[a-z0-9_\\-]*$') &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        data.rolePengisi in ['umum', 'admin_desa', 'admin_kua'] &&
+        data.statusVerifikasi in ['menunggu', 'terverifikasi', 'perlu_revisi', 'ditolak'] &&
+        data.catatanVerifikasi is string && data.catatanVerifikasi.size() <= 500 &&
+        data.jadwalPublikId is string && data.jadwalPublikId.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ── Collection 1: users/{uid} (PII Isolated) ──
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (isOwner(uid) || isAdminKua());
+      allow list: if isAdminKua();
+
+      allow create: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidUserProfile(incoming()) &&
+        incoming().email == request.auth.token.email &&
+        incoming().aktif == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().role == 'umum' ||
+          (incoming().role == 'admin_kua' && isBootstrapAdmin())
+        );
+
+      allow update: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isValidUserProfile(incoming()) &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdminKua() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nama', 'role', 'desaId', 'namaDesa', 'namaPetinggi',
+              'alamatKantorDesa', 'aktif', 'updatedAt'
+            ])
+          ) ||
+          (
+            isOwner(uid) &&
+            incoming().role == existing().role &&
+            incoming().aktif == existing().aktif &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'nama', 'namaDesa', 'namaPetinggi', 'alamatKantorDesa', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // ── Collection 2: desa_profiles/{desaId} ──
+    match /desa_profiles/{desaId} {
+      allow get: if isValidId(desaId);
+      allow list: if true;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(desaId) &&
+        isValidDesaProfile(incoming()) &&
+        incoming().desaId == desaId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        (isAdminKua() || isAdminDesaFor(desaId));
+
+      allow update: if isVerifiedUser() &&
+        isValidId(desaId) &&
+        isValidDesaProfile(incoming()) &&
+        incoming().desaId == existing().desaId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaDesa', 'alamatKantorDesa', 'namaPetinggi', 'kodePos', 'updatedBy', 'updatedAt'
+        ]) &&
+        (isAdminKua() || isAdminDesaFor(desaId));
+
+      allow delete: if isAdminKua() && isValidId(desaId);
+    }
+
+    // ── Collection 3: jadwal_publik/{docId} ──
+    match /jadwal_publik/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if true;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(docId) &&
+        isValidJadwalPublik(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            incoming().sumber == 'form_online' &&
+            'pendaftaranId' in incoming() &&
+            isValidId(incoming().pendaftaranId) &&
+            existsAfter(/databases/$(database)/documents/pendaftaran_nikah/$(incoming().pendaftaranId))
+          ) ||
+          (incoming().sumber == 'manual_admin' && isAdminKua())
+        );
+
+      allow update: if isAdminKua() &&
+        isValidId(docId) &&
+        isValidJadwalPublik(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'alamatAkad', 'desaAkad',
+          'lokasiTipe', 'tanggalAkad', 'jamAkad', 'updatedAt'
+        ]);
+
+      allow delete: if isAdminKua() && isValidId(docId);
+    }
+
+    // ── Collection 4: jadwal_catatan_internal/{docId} (Admin KUA Only) ──
+    match /jadwal_catatan_internal/{docId} {
+      allow get: if isAdminKua() && isValidId(docId);
+      allow list: if isAdminKua();
+
+      allow create: if isAdminKua() &&
+        isValidId(docId) &&
+        isValidCatatanInternal(incoming()) &&
+        incoming().jadwalId == docId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdminKua() &&
+        isValidId(docId) &&
+        isValidCatatanInternal(incoming()) &&
+        incoming().jadwalId == existing().jadwalId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['catatan', 'updatedBy', 'updatedAt']);
+
+      allow delete: if isAdminKua() && isValidId(docId);
+    }
+
+    // ── Collection 5: pendaftaran_nikah/{docId} (Strict RBAC + PII Protection) ──
+    match /pendaftaran_nikah/{docId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(docId) &&
+        (
+          existing().createdBy == request.auth.uid ||
+          isAdminKua() ||
+          isAdminDesaFor(existing().desaId)
+        );
+
+      allow list: if isVerifiedUser() && (
+        resource.data.createdBy == request.auth.uid ||
+        isAdminKua() ||
+        isAdminDesaFor(resource.data.desaId)
+      );
+
+      allow create: if isVerifiedUser() &&
+        isValidId(docId) &&
+        isValidPendaftaran(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().statusVerifikasi == 'menunggu' &&
+        incoming().catatanVerifikasi == '' &&
+        isValidId(incoming().jadwalPublikId) &&
+        existsAfter(/databases/$(database)/documents/jadwal_publik/$(incoming().jadwalPublikId)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(docId) &&
+        isValidPendaftaran(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isAdminKua() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'calonSuami', 'calonIstri', 'orangTuaSuami', 'orangTuaIstri',
+              'waliNikah', 'akadNikah', 'suratKuasa', 'pernyataanBedaData',
+              'profilDesa', 'desaId', 'statusVerifikasi', 'catatanVerifikasi',
+              'jadwalPublikId', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().createdBy == request.auth.uid &&
+            existing().statusVerifikasi != 'terverifikasi' &&
+            incoming().statusVerifikasi == existing().statusVerifikasi &&
+            incoming().catatanVerifikasi == existing().catatanVerifikasi &&
+            incoming().jadwalPublikId == existing().jadwalPublikId &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'calonSuami', 'calonIstri', 'orangTuaSuami', 'orangTuaIstri',
+              'waliNikah', 'akadNikah', 'suratKuasa', 'pernyataanBedaData',
+              'profilDesa', 'desaId', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(docId) &&
+        (
+          isAdminKua() ||
+          (existing().createdBy == request.auth.uid && existing().statusVerifikasi != 'terverifikasi')
+        );
+    }
+  }
+}

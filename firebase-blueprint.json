@@ -1,0 +1,310 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil akun pengguna sistem KUA Batealit dengan 3 tingkat role (umum, admin_desa, admin_kua).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120,
+          "description": "Alamat email pengguna dari Firebase Auth."
+        },
+        "nama": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nama lengkap pengguna atau pejabat desa."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["umum", "admin_desa", "admin_kua"],
+          "description": "Peran akses pengguna."
+        },
+        "desaId": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9_\\-]*$",
+          "description": "Slug desa khusus untuk admin_desa (11 desa se-Kecamatan Batealit)."
+        },
+        "namaDesa": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Nama resmi desa."
+        },
+        "namaPetinggi": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nama Petinggi / Kepala Desa untuk kolom tanda tangan berkas."
+        },
+        "alamatKantorDesa": {
+          "type": "string",
+          "maxLength": 250,
+          "description": "Alamat lengkap kantor desa untuk kop surat."
+        },
+        "aktif": {
+          "type": "boolean",
+          "description": "Status aktif akun (dapat dinonaktifkan oleh admin_kua)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp pembuatan akun."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp pembaruan terakhir."
+        }
+      },
+      "required": ["email", "nama", "role", "aktif", "createdAt", "updatedAt"]
+    },
+    "DesaProfile": {
+      "title": "DesaProfile",
+      "description": "Profil resmi 11 desa di Kecamatan Batealit untuk pengisian otomatis kop surat dan tanda tangan Petinggi.",
+      "type": "object",
+      "properties": {
+        "desaId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "namaDesa": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "alamatKantorDesa": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "namaPetinggi": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "kodePos": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["desaId", "namaDesa", "alamatKantorDesa", "namaPetinggi", "updatedBy", "updatedAt"]
+    },
+    "JadwalPublik": {
+      "title": "JadwalPublik",
+      "description": "Jadwal akad nikah publik pada dasbor kalender (hanya 4 informasi non-sensitif: Nama Catin, Nama Wali, Alamat/Lokasi Akad, dan Jam Akad).",
+      "type": "object",
+      "properties": {
+        "namaCalonSuami": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "namaCalonIstri": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "namaWali": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "alamatAkad": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "desaAkad": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "lokasiTipe": {
+          "type": "string",
+          "enum": ["kua", "luar_kua"]
+        },
+        "tanggalAkad": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "jamAkad": {
+          "type": "string",
+          "pattern": "^[0-2][0-9]:[0-5][0-9]$",
+          "maxLength": 5
+        },
+        "sumber": {
+          "type": "string",
+          "enum": ["form_online", "manual_admin"]
+        },
+        "pendaftaranId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "rolePengisi": {
+          "type": "string",
+          "enum": ["umum", "admin_desa", "admin_kua"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "namaCalonSuami",
+        "namaCalonIstri",
+        "namaWali",
+        "alamatAkad",
+        "desaAkad",
+        "lokasiTipe",
+        "tanggalAkad",
+        "jamAkad",
+        "sumber",
+        "createdBy",
+        "rolePengisi",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JadwalCatatanInternal": {
+      "title": "JadwalCatatanInternal",
+      "description": "Catatan internal Admin KUA untuk jadwal akad nikah (terisolasi dari koleksi publik).",
+      "type": "object",
+      "properties": {
+        "jadwalId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "catatan": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["jadwalId", "catatan", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "PendaftaranNikah": {
+      "title": "PendaftaranNikah",
+      "description": "Arsip lengkap formulir pendaftaran nikah (berisi data sensitif NIK, orang tua, wali, dan lampiran 9 berkas F4).",
+      "type": "object",
+      "properties": {
+        "calonSuami": { "type": "object" },
+        "calonIstri": { "type": "object" },
+        "orangTuaSuami": { "type": "object" },
+        "orangTuaIstri": { "type": "object" },
+        "waliNikah": { "type": "object" },
+        "akadNikah": { "type": "object" },
+        "suratKuasa": { "type": "object" },
+        "pernyataanBedaData": { "type": "object" },
+        "profilDesa": { "type": "object" },
+        "desaId": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^[a-z0-9_\\-]*$"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "rolePengisi": {
+          "type": "string",
+          "enum": ["umum", "admin_desa", "admin_kua"]
+        },
+        "statusVerifikasi": {
+          "type": "string",
+          "enum": ["menunggu", "terverifikasi", "perlu_revisi", "ditolak"]
+        },
+        "catatanVerifikasi": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "jadwalPublikId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "calonSuami",
+        "calonIstri",
+        "orangTuaSuami",
+        "orangTuaIstri",
+        "waliNikah",
+        "akadNikah",
+        "suratKuasa",
+        "pernyataanBedaData",
+        "profilDesa",
+        "desaId",
+        "createdBy",
+        "rolePengisi",
+        "statusVerifikasi",
+        "catatanVerifikasi",
+        "jadwalPublikId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Profil pengguna dan peran RBAC (terisolasi per pemilik atau Admin KUA)."
+    },
+    "/desa_profiles/{desaId}": {
+      "schema": { "$ref": "#/entities/DesaProfile" },
+      "description": "Profil resmi 11 desa di Kecamatan Batealit untuk kop surat dan Petinggi."
+    },
+    "/jadwal_publik/{docId}": {
+      "schema": { "$ref": "#/entities/JadwalPublik" },
+      "description": "Jadwal pernikahan publik non-sensitif untuk dasbor kalender."
+    },
+    "/jadwal_catatan_internal/{docId}": {
+      "schema": { "$ref": "#/entities/JadwalCatatanInternal" },
+      "description": "Catatan internal Admin KUA terkait jadwal akad nikah."
+    },
+    "/pendaftaran_nikah/{docId}": {
+      "schema": { "$ref": "#/entities/PendaftaranNikah" },
+      "description": "Dokumen lengkap pendaftaran nikah berisi PII/NIK yang dilindungi RBAC ketat."
+    }
+  }
+}

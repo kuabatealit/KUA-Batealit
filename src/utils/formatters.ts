@@ -1,0 +1,247 @@
+import type { AlamatDetail } from '../types/kua';
+
+const PRESERVED_ACRONYMS = new Set([
+  'RT',
+  'RW',
+  'WNI',
+  'WNA',
+  'KUA',
+  'KTP',
+  'KK',
+  'SPTJM',
+  'PPN',
+  'LN',
+  'RI',
+  'DKI',
+  'PNS',
+  'TNI',
+  'POLRI',
+  'BUMN',
+  'BUMD',
+  'SD',
+  'SMP',
+  'SMA',
+  'SMK',
+  'MTs',
+  'D3',
+  'S1',
+  'S2',
+  'S3',
+]);
+
+const LOWERCASE_PARTICLES = new Set(['bin', 'binti']);
+
+/**
+ * Formats text into Title Case (Capitalize Each Word) while preserving standard
+ * Indonesian administrative acronyms (RT, RW, WNI, KUA, KTP, KK, SPTJM, etc.).
+ * Preserves trailing spaces so live typing remains smooth.
+ */
+export function toTitleCase(input: string, preserveTrailingSpace = false): string {
+  if (!input) return '';
+  const hasTrailingSpace = preserveTrailingSpace && /\s$/.test(input);
+  const tokens = input.split(/(\s+)/);
+
+  const formatted = tokens
+    .map((token) => {
+      if (!token || /^\s+$/.test(token)) return token;
+      // Preserve punctuation wrapping words (e.g., "(KUA)", "Jl.", "RT/RW")
+      return token
+        .split(/([/\-(),.])/)
+        .map((part) => {
+          if (!part || /^[/\-(),.]$/.test(part)) return part;
+          const upper = part.toUpperCase();
+          if (PRESERVED_ACRONYMS.has(upper)) {
+            return upper;
+          }
+          const lower = part.toLowerCase();
+          if (LOWERCASE_PARTICLES.has(lower)) {
+            return lower === 'bin' ? 'Bin' : 'Binti';
+          }
+          // Preserve Roman numerals like II, III, IV, V, VI, VII, VIII, IX, X
+          if (/^(II|III|IV|VI|VII|VIII|IX|XI|XII)$/.test(upper)) {
+            return upper;
+          }
+          return lower.charAt(0).toUpperCase() + lower.slice(1);
+        })
+        .join('');
+    })
+    .join('');
+
+  return hasTrailingSpace ? formatted : formatted.trimEnd();
+}
+
+/**
+ * Strips all non-numeric characters and enforces a maximum of 16 digits.
+ */
+export function sanitizeNik(input: string): string {
+  return input.replace(/\D/g, '').slice(0, 16);
+}
+
+export interface NikValidationResult {
+  isValid: boolean;
+  length: number;
+  status: 'empty' | 'incomplete' | 'valid';
+  message: string;
+}
+
+/**
+ * Validates that a NIK is strictly 16 numeric digits.
+ */
+export function validateNik(nik: string): NikValidationResult {
+  const cleaned = nik.trim();
+  const isDigitsOnly = /^\d*$/.test(cleaned);
+  const length = cleaned.length;
+
+  if (length === 0) {
+    return {
+      isValid: false,
+      length: 0,
+      status: 'empty',
+      message: '0/16 digit — NIK wajib tepat 16 digit angka',
+    };
+  }
+
+  if (!isDigitsOnly || length !== 16) {
+    return {
+      isValid: false,
+      length,
+      status: 'incomplete',
+      message: `${length}/16 digit — NIK harus tepat 16 digit`,
+    };
+  }
+
+  return {
+    isValid: true,
+    length: 16,
+    status: 'valid',
+    message: '16/16 digit ✓',
+  };
+}
+
+export function sanitizeRtRw(input: string): string {
+  return input.replace(/\D/g, '').slice(0, 3);
+}
+
+function padTwo(val: string): string {
+  const clean = val.trim();
+  if (!clean) return '';
+  return clean.length === 1 ? `0${clean}` : clean;
+}
+
+/**
+ * Automatically composes a formal Indonesian full address string from cascading
+ * regional dropdowns and manual street/hamlet + RT/RW fields.
+ */
+export function composeAlamatLengkap(
+  alamat: Omit<AlamatDetail, 'alamatLengkap'>,
+): string {
+  const parts: string[] = [];
+
+  const dukuhSegment: string[] = [];
+  if (alamat.jalanDukuh.trim()) {
+    dukuhSegment.push(toTitleCase(alamat.jalanDukuh.trim()));
+  }
+  const rtClean = padTwo(alamat.rt);
+  const rwClean = padTwo(alamat.rw);
+  if (rtClean && rwClean) {
+    dukuhSegment.push(`RT ${rtClean} RW ${rwClean}`);
+  } else if (rtClean) {
+    dukuhSegment.push(`RT ${rtClean}`);
+  } else if (rwClean) {
+    dukuhSegment.push(`RW ${rwClean}`);
+  }
+
+  if (dukuhSegment.length > 0) {
+    parts.push(dukuhSegment.join(' '));
+  }
+
+  if (alamat.desa.trim()) {
+    const desaClean = toTitleCase(alamat.desa.trim());
+    parts.push(
+      /^(Desa|Kelurahan)\s/i.test(desaClean) ? desaClean : `Desa ${desaClean}`,
+    );
+  }
+
+  if (alamat.kecamatan.trim()) {
+    const kecClean = toTitleCase(alamat.kecamatan.trim());
+    parts.push(
+      /^Kecamatan\s/i.test(kecClean) ? kecClean : `Kecamatan ${kecClean}`,
+    );
+  }
+
+  if (alamat.kabupaten.trim()) {
+    const kabClean = toTitleCase(alamat.kabupaten.trim());
+    parts.push(
+      /^(Kabupaten|Kota)\s/i.test(kabClean) ? kabClean : `Kabupaten ${kabClean}`,
+    );
+  }
+
+  if (alamat.provinsi.trim()) {
+    const provClean = toTitleCase(alamat.provinsi.trim());
+    parts.push(
+      /^Provinsi\s/i.test(provClean) ? provClean : `Provinsi ${provClean}`,
+    );
+  }
+
+  return parts.join(', ');
+}
+
+export const NAMA_BULAN_ID = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+export const NAMA_HARI_ID = [
+  'Minggu',
+  'Senin',
+  'Selasa',
+  'Rabu',
+  'Kamis',
+  'Jumat',
+  'Sabtu',
+];
+
+export function parseIsoDateLocal(isoDate: string): Date | null {
+  if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+    return null;
+  }
+  return dt;
+}
+
+export function toIsoDateLocal(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function formatTanggalIndonesia(isoDate: string): string {
+  const dt = parseIsoDateLocal(isoDate);
+  if (!dt) return isoDate || '.......................';
+  return `${dt.getDate()} ${NAMA_BULAN_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+}
+
+export function formatHariTanggalIndonesia(isoDate: string): string {
+  const dt = parseIsoDateLocal(isoDate);
+  if (!dt) return isoDate || '.......................';
+  return `${NAMA_HARI_ID[dt.getDay()]}, ${dt.getDate()} ${NAMA_BULAN_ID[dt.getMonth()]} ${dt.getFullYear()}`;
+}
+
+export function formatTtl(tempatLahir: string, tanggalLahir: string): string {
+  const tempat = tempatLahir.trim() ? toTitleCase(tempatLahir.trim()) : '..............';
+  const tgl = tanggalLahir ? formatTanggalIndonesia(tanggalLahir) : '..............';
+  return `${tempat}, ${tgl}`;
+}
