@@ -114,7 +114,8 @@ service cloud.firestore {
           'rolePengisi', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'namaModin', 'alamatAkad', 'desaAkad',
+          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'namaModin', 'namaPenghulu',
+          'alamatAkad', 'desaAkad',
           'lokasiTipe', 'tanggalAkad', 'jamAkad', 'sumber', 'pendaftaranId',
           'createdBy', 'rolePengisi', 'createdAt', 'updatedAt'
         ]) &&
@@ -122,6 +123,7 @@ service cloud.firestore {
         data.namaCalonIstri is string && data.namaCalonIstri.size() >= 2 && data.namaCalonIstri.size() <= 120 &&
         data.namaWali is string && data.namaWali.size() >= 2 && data.namaWali.size() <= 120 &&
         (!('namaModin' in data) || (data.namaModin is string && data.namaModin.size() <= 120)) &&
+        (!('namaPenghulu' in data) || (data.namaPenghulu is string && data.namaPenghulu.size() <= 120)) &&
         data.alamatAkad is string && data.alamatAkad.size() >= 3 && data.alamatAkad.size() <= 300 &&
         data.desaAkad is string && data.desaAkad.size() >= 2 && data.desaAkad.size() <= 80 &&
         data.lokasiTipe in ['kua', 'luar_kua'] &&
@@ -283,6 +285,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(docId) &&
         isValidJadwalPublik(incoming()) &&
+        (!('namaPenghulu' in incoming()) || incoming().namaPenghulu == '' || isAdminKua()) &&
         incoming().createdBy == request.auth.uid &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
@@ -303,7 +306,8 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'namaModin', 'alamatAkad', 'desaAkad',
+          'namaCalonSuami', 'namaCalonIstri', 'namaWali', 'namaModin', 'namaPenghulu',
+          'alamatAkad', 'desaAkad',
           'lokasiTipe', 'tanggalAkad', 'jamAkad', 'updatedAt'
         ]);
 
@@ -354,6 +358,7 @@ service cloud.firestore {
       allow create: if isVerifiedUser() &&
         isValidId(docId) &&
         isValidPendaftaran(incoming()) &&
+        (!('namaPenghulu' in incoming().akadNikah) || incoming().akadNikah.namaPenghulu == '' || isAdminKua()) &&
         incoming().createdBy == request.auth.uid &&
         incoming().statusVerifikasi == 'menunggu' &&
         incoming().catatanVerifikasi == '' &&
@@ -384,6 +389,11 @@ service cloud.firestore {
             incoming().statusVerifikasi == existing().statusVerifikasi &&
             incoming().catatanVerifikasi == existing().catatanVerifikasi &&
             incoming().jadwalPublikId == existing().jadwalPublikId &&
+            (
+              !('namaPenghulu' in incoming().akadNikah) ||
+              incoming().akadNikah.namaPenghulu == '' ||
+              ('namaPenghulu' in existing().akadNikah && incoming().akadNikah.namaPenghulu == existing().akadNikah.namaPenghulu)
+            ) &&
             incoming().diff(existing()).affectedKeys().hasOnly([
               'calonSuami', 'calonIstri', 'orangTuaSuami', 'orangTuaIstri',
               'waliNikah', 'akadNikah', 'suratKuasa', 'pernyataanBedaData',

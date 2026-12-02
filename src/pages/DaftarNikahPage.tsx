@@ -2,22 +2,32 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  Award,
   CheckCircle2,
   CheckSquare,
   Download,
+  Edit3,
   Eye,
   FileDown,
   FileText,
   Printer,
   Save,
   Square,
+  X,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { collection, doc, serverTimestamp, writeBatch } from 'firebase/firestore';
+import {
+  collection,
+  doc,
+  serverTimestamp,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
+import { syncPenghuluAssignment } from '../lib/penghulu-sync';
 import {
   ALAMAT_KANTOR_KUA_BATEALIT,
   DESA_BATEALIT,
@@ -33,7 +43,12 @@ import {
   type PendaftaranNikahRecord,
 } from '../types/kua';
 import { createInitialPendaftaranForm } from '../utils/formDefaults';
-import { sanitizePhone, toTitleCase, validateNik } from '../utils/formatters';
+import {
+  sanitizeAkadForRole,
+  sanitizePhone,
+  toTitleCase,
+  validateNik,
+} from '../utils/formatters';
 import {
   calculateMasaIddah,
   calculateUsiaPadaTanggal,
@@ -67,8 +82,15 @@ export function DaftarNikahPage() {
   const routeState = location.state as {
     prefillWali?: { jenisWali: 'nasab' | 'hakim'; statusWali: string };
     loadRecord?: PendaftaranNikahRecord;
+    editMode?: boolean;
     initialStep?: FormStep;
   } | null;
+
+  const isAdminKua = profile?.role === 'admin_kua';
+  const [editingRecord, setEditingRecord] = useState<PendaftaranNikahRecord | null>(() =>
+    routeState?.loadRecord && routeState?.editMode ? routeState.loadRecord : null,
+  );
+  const isEditingExisting = Boolean(isAdminKua && editingRecord);
 
   const initialDesaId =
     profile?.role === 'admin_desa' && profile.desaId
@@ -356,17 +378,102 @@ export function DaftarNikahPage() {
 
     setSaving(true);
     try {
-      const pendaftaranRef = doc(collection(db, 'pendaftaran_nikah'));
-      const jadwalRef = doc(collection(db, 'jadwal_publik'));
       const desaSlug = slugifyDesa(form.profilDesa.namaDesa || form.akadNikah.desaAkad);
       const rolePengisi = profile?.role || 'umum';
+      const sanitizedAkad = sanitizeAkadForRole(
+        form.akadNikah,
+        rolePengisi,
+        editingRecord?.akadNikah?.namaPenghulu,
+      );
+      const sanitizedForm: PendaftaranFormData = {
+        ...form,
+        akadNikah: sanitizedAkad,
+      };
+      const cleanModin = toTitleCase((sanitizedAkad.namaModin || '').trim());
+      const cleanPenghulu =
+        rolePengisi === 'admin_kua'
+          ? toTitleCase((sanitizedAkad.namaPenghulu || '').trim())
+          : '';
 
-      const commitRegistration = async (includeModinInPublic: boolean) => {
+      if (isEditingExisting && editingRecord) {
+        // Admin KUA editing existing registration submitted by umum, admin_desa, or admin_kua
+        await updateDoc(doc(db, 'pendaftaran_nikah', editingRecord.id), {
+          ...sanitizedForm,
+          desaId: desaSlug,
+          updatedAt: serverTimestamp(),
+        });
+
+        if (editingRecord.jadwalPublikId) {
+          const baseJadwalUpdate = {
+            namaCalonSuami: toTitleCase(sanitizedForm.calonSuami.nama.trim()),
+            namaCalonIstri: toTitleCase(sanitizedForm.calonIstri.nama.trim()),
+            namaWali: toTitleCase(sanitizedForm.waliNikah.nama.trim()),
+            alamatAkad: sanitizedForm.akadNikah.alamatAkad.trim(),
+            desaAkad:
+              sanitizedForm.akadNikah.desaAkad.trim() ||
+              sanitizedForm.profilDesa.namaDesa,
+            lokasiTipe: sanitizedForm.akadNikah.lokasiTipe,
+            tanggalAkad: sanitizedForm.akadNikah.tanggalAkad,
+            jamAkad: sanitizedForm.akadNikah.jamAkad,
+            updatedAt: serverTimestamp(),
+          };
+
+          try {
+            await updateDoc(doc(db, 'jadwal_publik', editingRecord.jadwalPublikId), {
+              ...baseJadwalUpdate,
+              namaModin: cleanModin,
+              namaPenghulu: cleanPenghulu,
+            });
+          } catch (err) {
+            const code = (err as { code?: string })?.code || '';
+            if (code === 'permission-denied') {
+              try {
+                await updateDoc(doc(db, 'jadwal_publik', editingRecord.jadwalPublikId), {
+                  ...baseJadwalUpdate,
+                  namaModin: cleanModin,
+                });
+              } catch (err2) {
+                const code2 = (err2 as { code?: string })?.code || '';
+                if (code2 === 'permission-denied') {
+                  await updateDoc(
+                    doc(db, 'jadwal_publik', editingRecord.jadwalPublikId),
+                    baseJadwalUpdate,
+                  );
+                } else if (code2 !== 'not-found') {
+                  throw err2;
+                }
+              }
+            } else if (code !== 'not-found') {
+              throw err;
+            }
+          }
+
+          await syncPenghuluAssignment({
+            jadwalId: editingRecord.jadwalPublikId,
+            namaPenghulu: cleanPenghulu,
+            uid: firebaseUser.uid,
+          });
+        }
+
+        setSaveSuccessMsg(
+          'Perubahan data pendaftaran berhasil disimpan dan disinkronkan ke Kalender Jadwal Nikah!',
+        );
+        setActiveStep(5);
+        return;
+      }
+
+      const pendaftaranRef = doc(collection(db, 'pendaftaran_nikah'));
+      const jadwalRef = doc(collection(db, 'jadwal_publik'));
+
+      const commitRegistration = async (
+        includeModinInPublic: boolean,
+        includePenghuluInPublic: boolean,
+      ) => {
         const batch = writeBatch(db);
 
         // Atomic write 1: Full registration archive (RBAC protected)
         batch.set(pendaftaranRef, {
-          ...form,
+          ...sanitizedForm,
           desaId: desaSlug,
           createdBy: firebaseUser.uid,
           rolePengisi,
@@ -379,17 +486,20 @@ export function DaftarNikahPage() {
 
         // Atomic write 2: Public calendar entry (strictly non-PII display fields)
         batch.set(jadwalRef, {
-          namaCalonSuami: toTitleCase(form.calonSuami.nama.trim()),
-          namaCalonIstri: toTitleCase(form.calonIstri.nama.trim()),
-          namaWali: toTitleCase(form.waliNikah.nama.trim()),
-          ...(includeModinInPublic
-            ? { namaModin: toTitleCase((form.akadNikah.namaModin || '').trim()) }
+          namaCalonSuami: toTitleCase(sanitizedForm.calonSuami.nama.trim()),
+          namaCalonIstri: toTitleCase(sanitizedForm.calonIstri.nama.trim()),
+          namaWali: toTitleCase(sanitizedForm.waliNikah.nama.trim()),
+          ...(includeModinInPublic ? { namaModin: cleanModin } : {}),
+          ...(includePenghuluInPublic && rolePengisi === 'admin_kua'
+            ? { namaPenghulu: cleanPenghulu }
             : {}),
-          alamatAkad: form.akadNikah.alamatAkad.trim(),
-          desaAkad: form.akadNikah.desaAkad.trim() || form.profilDesa.namaDesa,
-          lokasiTipe: form.akadNikah.lokasiTipe,
-          tanggalAkad: form.akadNikah.tanggalAkad,
-          jamAkad: form.akadNikah.jamAkad,
+          alamatAkad: sanitizedForm.akadNikah.alamatAkad.trim(),
+          desaAkad:
+            sanitizedForm.akadNikah.desaAkad.trim() ||
+            sanitizedForm.profilDesa.namaDesa,
+          lokasiTipe: sanitizedForm.akadNikah.lokasiTipe,
+          tanggalAkad: sanitizedForm.akadNikah.tanggalAkad,
+          jamAkad: sanitizedForm.akadNikah.jamAkad,
           sumber: 'form_online',
           pendaftaranId: pendaftaranRef.id,
           createdBy: firebaseUser.uid,
@@ -402,15 +512,33 @@ export function DaftarNikahPage() {
       };
 
       try {
-        await commitRegistration(true);
+        await commitRegistration(true, rolePengisi === 'admin_kua');
       } catch (err) {
         const code = (err as { code?: string })?.code || '';
         if (code === 'permission-denied') {
-          await commitRegistration(false);
+          try {
+            await commitRegistration(true, false);
+          } catch (err2) {
+            const code2 = (err2 as { code?: string })?.code || '';
+            if (code2 === 'permission-denied') {
+              await commitRegistration(false, false);
+            } else {
+              throw err2;
+            }
+          }
         } else {
           throw err;
         }
       }
+
+      if (rolePengisi === 'admin_kua' && cleanPenghulu) {
+        await syncPenghuluAssignment({
+          jadwalId: jadwalRef.id,
+          namaPenghulu: cleanPenghulu,
+          uid: firebaseUser.uid,
+        });
+      }
+
       setSaveSuccessMsg(
         'Pendaftaran nikah berhasil disimpan! Jadwal akad nikah otomatis tampil di Dasbor Kalender Publik dan berkas F4 siap diunduh.',
       );
@@ -472,7 +600,9 @@ export function DaftarNikahPage() {
             Single-Input Pemberkasan 9 Dokumen F4 · KUA Batealit
           </p>
           <h1 className="text-3xl font-bold text-slate-900 mt-1">
-            Form Pendaftaran Nikah
+            {isEditingExisting
+              ? 'Edit Data Pendaftaran Nikah (Admin KUA)'
+              : 'Form Pendaftaran Nikah'}
           </h1>
           <p className="text-sm text-slate-600 mt-1">
             Seluruh input teks otomatis berformat Capitalize Each Word dan NIK wajib tepat 16
@@ -482,12 +612,67 @@ export function DaftarNikahPage() {
 
         <button
           type="button"
-          onClick={() => navigate('/riwayat')}
+          onClick={() => navigate(isEditingExisting ? '/admin/pendaftaran' : '/riwayat')}
           className="px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0"
         >
-          Lihat Riwayat Pendaftaran
+          {isEditingExisting ? 'Kembali ke Arsip Pendaftaran' : 'Lihat Riwayat Pendaftaran'}
         </button>
       </div>
+
+      {/* Admin KUA Edit Mode Banner */}
+      {isEditingExisting && editingRecord && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 no-print">
+          <div className="flex items-start gap-2.5 text-xs text-amber-950">
+            <Edit3 className="w-4 h-4 text-[#D97706] shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">
+                Mode Edit Admin KUA — Memperbarui Pendaftaran:{' '}
+                {editingRecord.calonSuami?.nama} &amp; {editingRecord.calonIstri?.nama}
+              </p>
+              <p className="text-amber-800 mt-0.5">
+                Pengisi awal:{' '}
+                <strong>
+                  {editingRecord.rolePengisi === 'admin_desa'
+                    ? 'Admin Desa'
+                    : editingRecord.rolePengisi === 'admin_kua'
+                      ? 'Admin KUA'
+                      : 'Masyarakat Umum'}
+                </strong>{' '}
+                · Perubahan akan langsung memperbarui arsip pendaftaran &amp; jadwal kalender
+                publik.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSaveToFirestore}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-emerald-800 rounded-lg disabled:opacity-60"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditingRecord(null);
+                setForm(
+                  createInitialPendaftaranForm(
+                    desaProfiles[initialDesaId] ?? getDefaultDesaProfile(initialDesaId),
+                  ),
+                );
+                setSaveSuccessMsg('');
+                setActiveStep(1);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-amber-900 bg-white border border-amber-300 hover:bg-amber-100/60 rounded-lg"
+            >
+              <X className="w-3.5 h-3.5" />
+              Batal Edit
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Stepper Tabs */}
       <nav
@@ -1098,6 +1283,37 @@ export function DaftarNikahPage() {
               </div>
             </div>
 
+            {isAdminKua && (
+              <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200">
+                <label
+                  htmlFor="akad-penghulu"
+                  className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 mb-1.5"
+                >
+                  <Award className="w-3.5 h-3.5 text-[#D97706]" />
+                  Tambahkan Penghulu{' '}
+                  <span className="font-normal text-[#047857]">
+                    (Khusus Admin KUA · Tampil di Kalender Jadwal Nikah)
+                  </span>
+                </label>
+                <input
+                  id="akad-penghulu"
+                  type="text"
+                  value={form.akadNikah.namaPenghulu || ''}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      akadNikah: {
+                        ...prev.akadNikah,
+                        namaPenghulu: toTitleCase(e.target.value, true),
+                      },
+                    }))
+                  }
+                  placeholder="Contoh: H. Ahmad Sholihin, S.Ag."
+                  className="w-full px-3 py-2 text-sm bg-white border border-emerald-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#047857]/30"
+                />
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="sm:col-span-2">
                 <label
@@ -1609,8 +1825,12 @@ export function DaftarNikahPage() {
                 >
                   <Save className="w-4 h-4" />
                   {saving
-                    ? 'Menyimpan & Sinkron Jadwal...'
-                    : 'Simpan & Sinkron ke Kalender Publik'}
+                    ? isEditingExisting
+                      ? 'Menyimpan Perubahan...'
+                      : 'Menyimpan & Sinkron Jadwal...'
+                    : isEditingExisting
+                      ? 'Simpan Perubahan Pendaftaran & Jadwal'
+                      : 'Simpan & Sinkron ke Kalender Publik'}
                 </button>
 
                 <div className="grid grid-cols-2 gap-2.5">

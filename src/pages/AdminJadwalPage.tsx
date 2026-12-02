@@ -21,10 +21,15 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
+import {
+  deletePenghuluAssignment,
+  syncPenghuluAssignment,
+} from '../lib/penghulu-sync';
 import { ALAMAT_KANTOR_KUA_BATEALIT, DESA_BATEALIT } from '../data/wilayah';
 import type { JadwalCatatanInternal, JadwalPublik } from '../types/kua';
 import {
   formatHariTanggalIndonesia,
+  formatPenghuluLabel,
   toIsoDateLocal,
   toTitleCase,
 } from '../utils/formatters';
@@ -42,6 +47,7 @@ export function AdminJadwalPage() {
   const [namaCalonIstri, setNamaCalonIstri] = useState('');
   const [namaWali, setNamaWali] = useState('');
   const [namaModin, setNamaModin] = useState('');
+  const [namaPenghulu, setNamaPenghulu] = useState('');
   const [tanggalAkad, setTanggalAkad] = useState(() => toIsoDateLocal(new Date()));
   const [jamAkad, setJamAkad] = useState('09:00');
   const [lokasiTipe, setLokasiTipe] = useState<'kua' | 'luar_kua'>('kua');
@@ -82,6 +88,7 @@ export function AdminJadwalPage() {
     setNamaCalonIstri('');
     setNamaWali('');
     setNamaModin('');
+    setNamaPenghulu('');
     setTanggalAkad(toIsoDateLocal(new Date()));
     setJamAkad('09:00');
     setLokasiTipe('kua');
@@ -100,6 +107,7 @@ export function AdminJadwalPage() {
     const cleanIstri = toTitleCase(namaCalonIstri.trim());
     const cleanWali = toTitleCase(namaWali.trim());
     const cleanModin = toTitleCase(namaModin.trim());
+    const cleanPenghulu = toTitleCase(namaPenghulu.trim());
     const cleanAlamat = toTitleCase(alamatAkad.trim());
 
     const baseJadwalFields = {
@@ -120,15 +128,34 @@ export function AdminJadwalPage() {
           await updateDoc(doc(db, 'jadwal_publik', editingId), {
             ...baseJadwalFields,
             namaModin: cleanModin,
+            namaPenghulu: cleanPenghulu,
           });
         } catch (err) {
           const code = (err as { code?: string })?.code || '';
           if (code === 'permission-denied') {
-            await updateDoc(doc(db, 'jadwal_publik', editingId), baseJadwalFields);
+            try {
+              await updateDoc(doc(db, 'jadwal_publik', editingId), {
+                ...baseJadwalFields,
+                namaModin: cleanModin,
+              });
+            } catch (err2) {
+              const code2 = (err2 as { code?: string })?.code || '';
+              if (code2 === 'permission-denied') {
+                await updateDoc(doc(db, 'jadwal_publik', editingId), baseJadwalFields);
+              } else {
+                throw err2;
+              }
+            }
           } else {
             throw err;
           }
         }
+
+        await syncPenghuluAssignment({
+          jadwalId: editingId,
+          namaPenghulu: cleanPenghulu,
+          uid: firebaseUser.uid,
+        });
 
         const noteRef = doc(db, 'jadwal_catatan_internal', editingId);
         if (catatanInternal.trim()) {
@@ -148,14 +175,15 @@ export function AdminJadwalPage() {
             });
           }
         }
-        setFeedback('Jadwal akad nikah berhasil diperbarui secara real-time.');
+        setFeedback('Jadwal akad nikah & Penghulu berhasil diperbarui secara real-time.');
       } else {
         const jadwalRef = doc(collection(db, 'jadwal_publik'));
-        const commitCreate = async (includeModin: boolean) => {
+        const commitCreate = async (includeModin: boolean, includePenghulu: boolean) => {
           const batch = writeBatch(db);
           batch.set(jadwalRef, {
             ...baseJadwalFields,
             ...(includeModin ? { namaModin: cleanModin } : {}),
+            ...(includePenghulu ? { namaPenghulu: cleanPenghulu } : {}),
             sumber: 'manual_admin',
             createdBy: firebaseUser.uid,
             rolePengisi: 'admin_kua',
@@ -175,14 +203,31 @@ export function AdminJadwalPage() {
         };
 
         try {
-          await commitCreate(true);
+          await commitCreate(true, true);
         } catch (err) {
           const code = (err as { code?: string })?.code || '';
           if (code === 'permission-denied') {
-            await commitCreate(false);
+            try {
+              await commitCreate(true, false);
+            } catch (err2) {
+              const code2 = (err2 as { code?: string })?.code || '';
+              if (code2 === 'permission-denied') {
+                await commitCreate(false, false);
+              } else {
+                throw err2;
+              }
+            }
           } else {
             throw err;
           }
+        }
+
+        if (cleanPenghulu) {
+          await syncPenghuluAssignment({
+            jadwalId: jadwalRef.id,
+            namaPenghulu: cleanPenghulu,
+            uid: firebaseUser.uid,
+          });
         }
         setFeedback('Jadwal manual loket KUA berhasil ditambahkan ke Kalender Publik.');
       }
@@ -200,6 +245,7 @@ export function AdminJadwalPage() {
     setNamaCalonIstri(item.namaCalonIstri);
     setNamaWali(item.namaWali);
     setNamaModin(item.namaModin || '');
+    setNamaPenghulu(item.namaPenghulu || '');
     setTanggalAkad(item.tanggalAkad);
     setJamAkad(item.jamAkad);
     setLokasiTipe(item.lokasiTipe);
@@ -212,6 +258,7 @@ export function AdminJadwalPage() {
   const handleDelete = async (id: string) => {
     try {
       await deleteDoc(doc(db, 'jadwal_publik', id));
+      await deletePenghuluAssignment(id);
       if (notesMap[id] !== undefined) {
         await deleteDoc(doc(db, 'jadwal_catatan_internal', id));
       }
@@ -233,6 +280,7 @@ export function AdminJadwalPage() {
             item.namaCalonIstri.toLowerCase().includes(q) ||
             item.namaWali.toLowerCase().includes(q) ||
             (item.namaModin || '').toLowerCase().includes(q) ||
+            (item.namaPenghulu || '').toLowerCase().includes(q) ||
             item.alamatAkad.toLowerCase().includes(q)
           );
         }
@@ -352,6 +400,26 @@ export function AdminJadwalPage() {
               onChange={(e) => setNamaModin(toTitleCase(e.target.value, true))}
               placeholder="Contoh: K.H. Moh. Ridwan"
               className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="mj-penghulu"
+              className="block text-xs font-medium text-slate-700 mb-1"
+            >
+              Tambahkan Penghulu{' '}
+              <span className="text-[11px] font-normal text-[#047857]">
+                (Khusus Admin KUA · Tampil di Kalender Jadwal Nikah)
+              </span>
+            </label>
+            <input
+              id="mj-penghulu"
+              type="text"
+              value={namaPenghulu}
+              onChange={(e) => setNamaPenghulu(toTitleCase(e.target.value, true))}
+              placeholder="Contoh: H. Ahmad Sholihin, S.Ag."
+              className="w-full px-3 py-2 text-sm border border-emerald-300 bg-emerald-50/30 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#047857]/30"
             />
           </div>
 
@@ -552,8 +620,11 @@ export function AdminJadwalPage() {
                     </p>
                     <p className="text-xs text-slate-600">
                       Wali: {item.namaWali} · Modin: {item.namaModin?.trim() || '-'} ·{' '}
-                      {item.alamatAkad}
+                      <strong className="font-semibold text-[#047857]">
+                        {formatPenghuluLabel(item.namaPenghulu)}
+                      </strong>
                     </p>
+                    <p className="text-xs text-slate-500">{item.alamatAkad}</p>
                     {notesMap[item.id] && (
                       <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-2.5 py-1 mt-1">
                         Catatan Internal: {notesMap[item.id]}

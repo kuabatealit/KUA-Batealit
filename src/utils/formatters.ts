@@ -292,3 +292,49 @@ export function decodeKuaAlamatAndNip(raw: string): {
     alamatKantorKua: match[2].trim(),
   };
 }
+
+export const PENGHULU_DESA_DOC_PREFIX = 'penghulu_';
+
+/**
+ * Generates a deterministic Firestore document ID inside `desa_profiles` for
+ * mirroring Penghulu assignments so public calendar reads work even before
+ * custom `jadwal_publik` rules are republished, while restricting writes to Admin KUA.
+ */
+export function jadwalIdToPenghuluDocId(jadwalId: string): string {
+  const clean = jadwalId
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '_');
+  const maxBody = 60 - PENGHULU_DESA_DOC_PREFIX.length;
+  return `${PENGHULU_DESA_DOC_PREFIX}${(clean || 'item').slice(0, maxBody)}`;
+}
+
+/**
+ * Formats the attending Penghulu label for the wedding schedule calendar.
+ */
+export function formatPenghuluLabel(namaPenghulu?: string): string {
+  const clean = (namaPenghulu || '').trim();
+  return `Penghulu : ${clean || '-'}`;
+}
+
+/**
+ * Enforces RBAC on `akadNikah.namaPenghulu`: only `admin_kua` can set or edit
+ * the attending Penghulu name. Other roles cannot inject or modify it.
+ */
+export function sanitizeAkadForRole<T extends { namaPenghulu?: string }>(
+  akad: T,
+  role?: string | null,
+  preservedPenghulu?: string,
+): T {
+  if (role === 'admin_kua') {
+    return {
+      ...akad,
+      namaPenghulu: akad.namaPenghulu ? toTitleCase(akad.namaPenghulu.trim()) : '',
+    };
+  }
+  return {
+    ...akad,
+    namaPenghulu: preservedPenghulu ? preservedPenghulu.trim() : '',
+  };
+}
+

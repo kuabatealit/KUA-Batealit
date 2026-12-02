@@ -114,6 +114,7 @@ export function createInitialPendaftaranForm(
       desaAkad: profil.namaDesa,
       alamatAkad: ALAMAT_KANTOR_KUA_BATEALIT,
       namaModin: '',
+      namaPenghulu: '',
       masKawin: 'Seperangkat Alat Sholat Dan Uang Tunai Rp 500.000,-',
       pembayaranMasKawin: 'Tunai',
       lampiranTambahan7: '',

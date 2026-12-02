@@ -50,6 +50,7 @@ export interface JadwalPublik {
   namaCalonIstri: string;
   namaWali: string;
   namaModin?: string;
+  namaPenghulu?: string;
   alamatAkad: string;
   desaAkad: string;
   lokasiTipe: 'kua' | 'luar_kua';
@@ -144,6 +145,7 @@ export interface AkadNikahData {
   desaAkad: string;
   alamatAkad: string;
   namaModin?: string;
+  namaPenghulu?: string;
   masKawin: string;
   pembayaranMasKawin: 'Tunai' | 'Hutang';
   lampiranTambahan7: string;

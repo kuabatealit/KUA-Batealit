@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Download,
+  Edit3,
   FilePlus2,
   FileText,
   Trash2,
@@ -17,8 +18,12 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
+import { deletePenghuluAssignment } from '../lib/penghulu-sync';
 import type { PendaftaranNikahRecord } from '../types/kua';
-import { formatHariTanggalIndonesia } from '../utils/formatters';
+import {
+  formatHariTanggalIndonesia,
+  formatPenghuluLabel,
+} from '../utils/formatters';
 
 const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   menunggu: { label: 'Menunggu Verifikasi', color: 'text-amber-700' },
@@ -27,11 +32,27 @@ const STATUS_LABELS: Record<string, { label: string; color: string }> = {
   ditolak: { label: 'Ditolak', color: 'text-red-700' },
 };
 
+const ROLE_LABELS: Record<string, string> = {
+  umum: 'Masyarakat Umum',
+  admin_desa: 'Admin Desa',
+  admin_kua: 'Admin KUA',
+};
+
 export function RiwayatPage() {
-  const { firebaseUser, profile } = useAuth();
+  const { firebaseUser, profile, jadwalList } = useAuth();
   const navigate = useNavigate();
   const [records, setRecords] = useState<PendaftaranNikahRecord[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const jadwalPenghuluMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const j of jadwalList) {
+      if (j.namaPenghulu?.trim()) {
+        map[j.id] = j.namaPenghulu.trim();
+      }
+    }
+    return map;
+  }, [jadwalList]);
 
   useEffect(() => {
     if (!firebaseUser || !profile) return;
@@ -72,6 +93,10 @@ export function RiwayatPage() {
     const path = `pendaftaran_nikah/${rec.id}`;
     try {
       await deleteDoc(doc(db, 'pendaftaran_nikah', rec.id));
+      if (profile?.role === 'admin_kua' && rec.jadwalPublikId) {
+        await deleteDoc(doc(db, 'jadwal_publik', rec.jadwalPublikId)).catch(() => {});
+        await deletePenghuluAssignment(rec.jadwalPublikId);
+      }
     } catch (err) {
       handleFirestoreError(err, OperationType.DELETE, path);
     }
@@ -127,10 +152,22 @@ export function RiwayatPage() {
         <div className="bg-white border border-slate-200 rounded-2xl divide-y divide-slate-200">
           {records.map((rec) => {
             const st = STATUS_LABELS[rec.statusVerifikasi] || STATUS_LABELS.menunggu;
+            const isAdminKua = profile?.role === 'admin_kua';
             const canDelete =
-              profile?.role === 'admin_kua' ||
+              isAdminKua ||
               (rec.createdBy === firebaseUser?.uid &&
                 rec.statusVerifikasi !== 'terverifikasi');
+            const resolvedPenghulu =
+              jadwalPenghuluMap[rec.jadwalPublikId] ||
+              rec.akadNikah?.namaPenghulu?.trim() ||
+              '';
+            const recordWithPenghulu: PendaftaranNikahRecord = {
+              ...rec,
+              akadNikah: {
+                ...rec.akadNikah,
+                namaPenghulu: resolvedPenghulu,
+              },
+            };
 
             return (
               <div
@@ -144,6 +181,14 @@ export function RiwayatPage() {
                     <span className="text-slate-500">
                       Desa {rec.profilDesa?.namaDesa || rec.desaId}
                     </span>
+                    {isAdminKua && (
+                      <>
+                        <span className="text-slate-300">·</span>
+                        <span className="text-slate-500">
+                          Pengisi: {ROLE_LABELS[rec.rolePengisi] || rec.rolePengisi}
+                        </span>
+                      </>
+                    )}
                     <span className="text-slate-300">·</span>
                     <span className="font-mono-tabular text-slate-600">
                       Akad: {formatHariTanggalIndonesia(rec.akadNikah?.tanggalAkad)} (
@@ -154,7 +199,11 @@ export function RiwayatPage() {
                     {rec.calonSuami?.nama} &amp; {rec.calonIstri?.nama}
                   </p>
                   <p className="text-xs text-slate-600">
-                    Wali: {rec.waliNikah?.nama} · Lokasi: {rec.akadNikah?.alamatAkad}
+                    Wali: {rec.waliNikah?.nama} ·{' '}
+                    <strong className="font-semibold text-[#047857]">
+                      {formatPenghuluLabel(resolvedPenghulu)}
+                    </strong>{' '}
+                    · Lokasi: {rec.akadNikah?.alamatAkad}
                   </p>
                   {rec.catatanVerifikasi && (
                     <p className="text-xs text-amber-800 pt-1">
@@ -163,12 +212,34 @@ export function RiwayatPage() {
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {isAdminKua && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        navigate('/daftar-nikah', {
+                          state: {
+                            loadRecord: recordWithPenghulu,
+                            editMode: true,
+                            initialStep: 1,
+                          },
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#047857] bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Edit Data
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
                       navigate('/daftar-nikah', {
-                        state: { loadRecord: rec, initialStep: 5 },
+                        state: {
+                          loadRecord: recordWithPenghulu,
+                          editMode: isAdminKua,
+                          initialStep: 5,
+                        },
                       })
                     }
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#047857] hover:bg-emerald-800 rounded-lg"

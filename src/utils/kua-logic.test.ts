@@ -7,6 +7,9 @@ import {
   decodeKuaAlamatAndNip,
   emailToRegistryId,
   encodeKuaAlamatAndNip,
+  formatPenghuluLabel,
+  jadwalIdToPenghuluDocId,
+  sanitizeAkadForRole,
   sanitizeNik,
   sanitizePhone,
   toTitleCase,
@@ -21,6 +24,7 @@ import {
   WALI_NASAB_URUTAN,
 } from './calculators';
 import { createInitialPendaftaranForm } from './formDefaults';
+import { buildIllustrativeSchedules } from '../lib/demo-seed';
 import { DocumentTemplateRenderer } from '../components/documents/DocumentTemplates';
 
 test('toTitleCase capitalizes each word while preserving standard Indonesian acronyms', () => {
@@ -294,4 +298,40 @@ test('Rekomendasi Nikah Model N2 supports manual KUA / PPN LN input and dotted b
   assert.ok(htmlStatus.includes('Siti Rahmawati'));
   assert.ok(htmlStatus.includes('Perempuan'));
 });
+
+test('Penghulu calendar label, fallback doc ID, demo seed, and Admin KUA-only RBAC sanitization', () => {
+  assert.equal(
+    formatPenghuluLabel('H. Ahmad Sholihin, S.Ag.'),
+    'Penghulu : H. Ahmad Sholihin, S.Ag.',
+  );
+  assert.equal(formatPenghuluLabel('   '), 'Penghulu : -');
+  assert.equal(formatPenghuluLabel(undefined), 'Penghulu : -');
+
+  const docId = jadwalIdToPenghuluDocId('AbC123-XyZ_999999999999999999999999999999999999999999999999');
+  assert.ok(docId.startsWith('penghulu_'));
+  assert.ok(docId.length >= 2 && docId.length <= 60);
+  assert.match(docId, /^[a-z0-9_-]+$/);
+
+  const demo = buildIllustrativeSchedules(new Date(2026, 11, 1));
+  assert.ok(demo.length >= 5);
+  for (const item of demo) {
+    assert.ok(item.namaPenghulu && item.namaPenghulu.trim().length > 0);
+    assert.ok(formatPenghuluLabel(item.namaPenghulu).startsWith('Penghulu : '));
+  }
+
+  // Only admin_kua can set/edit namaPenghulu; umum and admin_desa cannot inject it
+  const umumAkad = sanitizeAkadForRole({ namaPenghulu: 'Pak Hacker' }, 'umum');
+  assert.equal(umumAkad.namaPenghulu, '');
+
+  const desaAkad = sanitizeAkadForRole(
+    { namaPenghulu: 'Pak Desa' },
+    'admin_desa',
+    'H. Ahmad Sholihin, S.Ag.',
+  );
+  assert.equal(desaAkad.namaPenghulu, 'H. Ahmad Sholihin, S.Ag.');
+
+  const kuaAkad = sanitizeAkadForRole({ namaPenghulu: 'h. ahmad sholihin' }, 'admin_kua');
+  assert.equal(kuaAkad.namaPenghulu, 'H. Ahmad Sholihin');
+});
+
 

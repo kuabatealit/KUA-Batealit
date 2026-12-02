@@ -44,6 +44,7 @@ import {
   decodeKuaAlamatAndNip,
   emailToRegistryId,
   KUA_PROFILE_DESA_DOC_ID,
+  PENGHULU_DESA_DOC_PREFIX,
   toTitleCase,
 } from '../utils/formatters';
 
@@ -90,6 +91,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return initial;
   });
   const [kuaProfile, setKuaProfile] = useState<KuaProfile>(DEFAULT_KUA_PROFILE);
+  const [penghuluMap, setPenghuluMap] = useState<Record<string, string>>({});
 
   // Subscribe to public wedding schedules (real-time, publicly readable, zero PII)
   useEffect(() => {
@@ -123,28 +125,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const unsubscribe = onSnapshot(
       collection(db, path),
       (snapshot) => {
-        if (snapshot.empty) return;
+        const nextPenghuluMap: Record<string, string> = {};
         let nextKuaProfile: KuaProfile | null = null;
-        setDesaProfiles((prev) => {
-          const next = { ...prev };
-          for (const d of snapshot.docs) {
-            const data = d.data() as DesaProfile;
-            if (d.id === KUA_PROFILE_DESA_DOC_ID) {
-              const decoded = decodeKuaAlamatAndNip(data.alamatKantorDesa || '');
-              nextKuaProfile = {
-                namaKepalaKua: data.namaPetinggi || '',
-                nipKepalaKua: decoded.nipKepalaKua,
-                alamatKantorKua:
-                  decoded.alamatKantorKua || DEFAULT_KUA_PROFILE.alamatKantorKua,
-                updatedBy: data.updatedBy,
-                updatedAt: data.updatedAt,
-              };
-              continue;
+        const villageDocs: { id: string; data: DesaProfile }[] = [];
+
+        for (const d of snapshot.docs) {
+          const data = d.data() as DesaProfile;
+          if (d.id.startsWith(PENGHULU_DESA_DOC_PREFIX)) {
+            const targetJadwalId = (data.alamatKantorDesa || '').trim();
+            const penghuluName = (data.namaPetinggi || '').trim();
+            if (targetJadwalId && penghuluName) {
+              nextPenghuluMap[targetJadwalId] = penghuluName;
             }
-            next[d.id] = { ...getDefaultDesaProfile(d.id), ...data, desaId: d.id };
+            continue;
           }
-          return next;
-        });
+          if (d.id === KUA_PROFILE_DESA_DOC_ID) {
+            const decoded = decodeKuaAlamatAndNip(data.alamatKantorDesa || '');
+            nextKuaProfile = {
+              namaKepalaKua: data.namaPetinggi || '',
+              nipKepalaKua: decoded.nipKepalaKua,
+              alamatKantorKua:
+                decoded.alamatKantorKua || DEFAULT_KUA_PROFILE.alamatKantorKua,
+              updatedBy: data.updatedBy,
+              updatedAt: data.updatedAt,
+            };
+            continue;
+          }
+          villageDocs.push({ id: d.id, data });
+        }
+
+        setPenghuluMap(nextPenghuluMap);
+        if (villageDocs.length > 0) {
+          setDesaProfiles((prev) => {
+            const next = { ...prev };
+            for (const item of villageDocs) {
+              next[item.id] = {
+                ...getDefaultDesaProfile(item.id),
+                ...item.data,
+                desaId: item.id,
+              };
+            }
+            return next;
+          });
+        }
         if (nextKuaProfile) {
           setKuaProfile(nextKuaProfile);
         }
@@ -291,8 +314,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const illustrativeSchedules = useMemo(() => buildIllustrativeSchedules(), []);
-  const isUsingIllustrativeJadwal = !jadwalLoading && liveJadwal.length === 0;
-  const jadwalList = isUsingIllustrativeJadwal ? illustrativeSchedules : liveJadwal;
+  const mergedLiveJadwal = useMemo(
+    () =>
+      liveJadwal.map((item) => {
+        const resolvedPenghulu =
+          penghuluMap[item.id]?.trim() || item.namaPenghulu?.trim() || '';
+        return resolvedPenghulu !== (item.namaPenghulu || '')
+          ? { ...item, namaPenghulu: resolvedPenghulu }
+          : item;
+      }),
+    [liveJadwal, penghuluMap],
+  );
+  const isUsingIllustrativeJadwal = !jadwalLoading && mergedLiveJadwal.length === 0;
+  const jadwalList = isUsingIllustrativeJadwal ? illustrativeSchedules : mergedLiveJadwal;
 
   const loginWithGoogle = async () => {
     await signInWithPopup(auth, googleProvider);

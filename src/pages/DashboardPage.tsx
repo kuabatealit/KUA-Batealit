@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  Award,
   Calculator,
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -738,6 +739,15 @@ function SchedulePublicRow({
               Modin:{' '}
               <strong className="font-medium text-slate-800">
                 {item.namaModin?.trim() || '-'}
+              </strong>
+            </span>
+          </p>
+          <p className="text-xs text-slate-600 mt-1 flex items-center gap-1.5">
+            <Award className="w-3.5 h-3.5 text-[#D97706] shrink-0" />
+            <span>
+              Penghulu :{' '}
+              <strong className="font-medium text-slate-800">
+                {item.namaPenghulu?.trim() || '-'}
               </strong>
             </span>
           </p>
