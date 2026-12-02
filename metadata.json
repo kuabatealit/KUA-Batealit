@@ -1,6 +1,6 @@
 {
   "name": "KUA Batealit — Sistem Informasi & Pemberkasan Nikah",
-  "description": "Aplikasi layanan publik digital KUA Kecamatan Batealit, Kabupaten Jepara: Kalender Jadwal Nikah (Hijriyah, Jawa, Weton), Kalkulator Hukum Nikah, dan Pemberkasan Nikah 9 Dokumen F4 (PDF & Word).",
+  "description": "Aplikasi layanan publik digital KUA Batealit, Kabupaten Jepara: Kalender Jadwal Nikah (Hijriyah, Jawa, Weton), Kalkulator Hukum Nikah, dan Pemberkasan Nikah 9 Dokumen F4 (PDF & Word).",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

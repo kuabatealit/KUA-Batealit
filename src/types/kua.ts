@@ -132,7 +132,7 @@ export interface WaliNikahData {
   alamat: AlamatDetail;
   samakanAlamatCatin: boolean;
   jenisWali: 'nasab' | 'hakim';
-  statusWali: string; // e.g., Ayah Kandung, Kakak Kandung, Wali Hakim (Kepala KUA Kecamatan Batealit)
+  statusWali: string; // e.g., Ayah Kandung, Kakak Kandung, Wali Hakim (Kepala KUA Batealit)
   sebabWaliHakim?: string;
 }
 

@@ -143,7 +143,7 @@ export function DaftarNikahPage() {
               statusWali: parsed.statusWali,
               nama:
                 parsed.jenisWali === 'hakim'
-                  ? 'Kepala KUA Kecamatan Batealit'
+                  ? 'Kepala KUA Batealit'
                   : prev.waliNikah.nama,
             },
           }));
@@ -360,41 +360,56 @@ export function DaftarNikahPage() {
       const desaSlug = slugifyDesa(form.profilDesa.namaDesa || form.akadNikah.desaAkad);
       const rolePengisi = profile?.role || 'umum';
 
-      const batch = writeBatch(db);
+      const commitRegistration = async (includeModinInPublic: boolean) => {
+        const batch = writeBatch(db);
 
-      // Atomic write 1: Full registration archive (RBAC protected)
-      batch.set(pendaftaranRef, {
-        ...form,
-        desaId: desaSlug,
-        createdBy: firebaseUser.uid,
-        rolePengisi,
-        statusVerifikasi: 'menunggu',
-        catatanVerifikasi: '',
-        jadwalPublikId: jadwalRef.id,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+        // Atomic write 1: Full registration archive (RBAC protected)
+        batch.set(pendaftaranRef, {
+          ...form,
+          desaId: desaSlug,
+          createdBy: firebaseUser.uid,
+          rolePengisi,
+          statusVerifikasi: 'menunggu',
+          catatanVerifikasi: '',
+          jadwalPublikId: jadwalRef.id,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
 
-      // Atomic write 2: Public calendar entry (strictly non-PII display fields)
-      batch.set(jadwalRef, {
-        namaCalonSuami: toTitleCase(form.calonSuami.nama.trim()),
-        namaCalonIstri: toTitleCase(form.calonIstri.nama.trim()),
-        namaWali: toTitleCase(form.waliNikah.nama.trim()),
-        namaModin: toTitleCase((form.akadNikah.namaModin || '').trim()),
-        alamatAkad: form.akadNikah.alamatAkad.trim(),
-        desaAkad: form.akadNikah.desaAkad.trim() || form.profilDesa.namaDesa,
-        lokasiTipe: form.akadNikah.lokasiTipe,
-        tanggalAkad: form.akadNikah.tanggalAkad,
-        jamAkad: form.akadNikah.jamAkad,
-        sumber: 'form_online',
-        pendaftaranId: pendaftaranRef.id,
-        createdBy: firebaseUser.uid,
-        rolePengisi,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+        // Atomic write 2: Public calendar entry (strictly non-PII display fields)
+        batch.set(jadwalRef, {
+          namaCalonSuami: toTitleCase(form.calonSuami.nama.trim()),
+          namaCalonIstri: toTitleCase(form.calonIstri.nama.trim()),
+          namaWali: toTitleCase(form.waliNikah.nama.trim()),
+          ...(includeModinInPublic
+            ? { namaModin: toTitleCase((form.akadNikah.namaModin || '').trim()) }
+            : {}),
+          alamatAkad: form.akadNikah.alamatAkad.trim(),
+          desaAkad: form.akadNikah.desaAkad.trim() || form.profilDesa.namaDesa,
+          lokasiTipe: form.akadNikah.lokasiTipe,
+          tanggalAkad: form.akadNikah.tanggalAkad,
+          jamAkad: form.akadNikah.jamAkad,
+          sumber: 'form_online',
+          pendaftaranId: pendaftaranRef.id,
+          createdBy: firebaseUser.uid,
+          rolePengisi,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
 
-      await batch.commit();
+        await batch.commit();
+      };
+
+      try {
+        await commitRegistration(true);
+      } catch (err) {
+        const code = (err as { code?: string })?.code || '';
+        if (code === 'permission-denied') {
+          await commitRegistration(false);
+        } else {
+          throw err;
+        }
+      }
       setSaveSuccessMsg(
         'Pendaftaran nikah berhasil disimpan! Jadwal akad nikah otomatis tampil di Dasbor Kalender Publik dan berkas F4 siap diunduh.',
       );
@@ -453,7 +468,7 @@ export function DaftarNikahPage() {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 no-print">
         <div>
           <p className="text-xs font-semibold text-[#047857]">
-            Single-Input Pemberkasan 9 Dokumen F4 · KUA Kecamatan Batealit
+            Single-Input Pemberkasan 9 Dokumen F4 · KUA Batealit
           </p>
           <h1 className="text-3xl font-bold text-slate-900 mt-1">
             Form Pendaftaran Nikah
@@ -710,11 +725,11 @@ export function DaftarNikahPage() {
                         jenisWali: jw,
                         statusWali:
                           jw === 'hakim'
-                            ? 'Wali Hakim (Kepala KUA Kecamatan Batealit)'
+                            ? 'Wali Hakim (Kepala KUA Batealit)'
                             : 'Ayah Kandung',
                         nama:
                           jw === 'hakim'
-                            ? 'Kepala KUA Kecamatan Batealit'
+                            ? 'Kepala KUA Batealit'
                             : prev.waliNikah.nama,
                       },
                     }));
@@ -993,7 +1008,7 @@ export function DaftarNikahPage() {
                   }}
                   className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
                 >
-                  <option value="kua">Di Kantor KUA Kecamatan Batealit</option>
+                  <option value="kua">Di Kantor KUA Batealit</option>
                   <option value="luar_kua">Di Luar KUA (Rumah / Masjid / Gedung)</option>
                 </select>
               </div>

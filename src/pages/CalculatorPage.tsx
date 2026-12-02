@@ -104,7 +104,7 @@ export function CalculatorPage() {
         <p className="text-sm text-slate-600 mt-2 max-w-2xl">
           Layanan terbuka bagi masyarakat umum dan petugas desa untuk memeriksa ketentuan
           Masa Iddah, urutan Wali Nikah yang sah, serta batas usia minimal calon pengantin
-          sebelum mendaftarkan pernikahan ke KUA Kecamatan Batealit.
+          sebelum mendaftarkan pernikahan ke KUA Batealit.
         </p>
       </div>
 

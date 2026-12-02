@@ -145,7 +145,7 @@ test('Kalkulator Wali Nikah resolves ordered Wali Nasab and Wali Hakim', () => {
   for (const r of WALI_NASAB_URUTAN) allTidak[r.id] = 'tidak';
   const hakim = determineWaliNikah(allTidak);
   assert.equal(hakim?.jenisWali, 'hakim');
-  assert.ok(hakim?.statusWali.includes('Kepala KUA Kecamatan Batealit'));
+  assert.ok(hakim?.statusWali.includes('Kepala KUA Batealit'));
 });
 
 test('Kalkulator Usia Catin enforces UU No. 16 Tahun 2019 thresholds', () => {
@@ -178,6 +178,17 @@ test('Model N1 renders KANTOR DESA/KELURAHAN on a single non-wrapping line align
   assert.match(html, /width:198pt;white-space:nowrap[^>]*>KANTOR DESA\/KELURAHAN<\/td>/);
   assert.match(html, /white-space:nowrap[^>]*>KECAMATAN<\/td><td>:<\/td>/);
   assert.match(html, /white-space:nowrap[^>]*>KABUPATEN\/KOTA<\/td><td>:<\/td>/);
+  assert.ok(!html.includes('Nomor Induk Kependudukan (NIK)'));
+  assert.ok(html.includes('>NIK<'));
+});
+
+test('Model N4 renders NIK instead of Nomor Induk Kependudukan (NIK)', () => {
+  const form = createInitialPendaftaranForm();
+  const html = renderToStaticMarkup(
+    React.createElement(DocumentTemplateRenderer, { templateKey: 'n4', form }),
+  );
+  assert.ok(!html.includes('Nomor Induk Kependudukan (NIK)'));
+  assert.ok(html.includes('>NIK<'));
 });
 
 test('Model N2 renders NO HP CATIN LAKI-LAKI, NO HP CATIN PEREMPUAN, and Kepala KUA + NIP', () => {

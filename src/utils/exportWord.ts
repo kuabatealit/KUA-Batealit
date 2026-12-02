@@ -269,7 +269,7 @@ function buildModelN1Section(
       p('Yang bertanda tangan di bawah ini menjelaskan dengan sesungguhnya bahwa:', { after: 60 }),
       keyValueTable([
         ['1.', 'Nama', valOrDots(namaLengkapAlias)],
-        ['2.', 'Nomor Induk Kependudukan (NIK)', valOrDots(catin.nik)],
+        ['2.', 'NIK', valOrDots(catin.nik)],
         ['3.', 'Jenis Kelamin', catin.jenisKelamin],
         ['4.', 'Tempat dan tanggal lahir', formatTtl(catin.tempatLahir, catin.tanggalLahir)],
         ['5.', 'Kewarganegaraan', valOrDots(catin.kewarganegaraan)],
@@ -281,7 +281,7 @@ function buildModelN1Section(
       p('Adalah benar anak dari perkawinan seorang pria:', { before: 80, after: 40 }),
       keyValueTable([
         ['', 'Nama lengkap dan alias', valOrDots(ayahAlias)],
-        ['', 'Nomor Induk Kependudukan (NIK)', valOrDots(ortu.ayah.nik)],
+        ['', 'NIK', valOrDots(ortu.ayah.nik)],
         ['', 'Tempat dan tanggal lahir', formatTtl(ortu.ayah.tempatLahir, ortu.ayah.tanggalLahir)],
         ['', 'Kewarganegaraan', valOrDots(ortu.ayah.kewarganegaraan)],
         ['', 'Agama', valOrDots(ortu.ayah.agama)],
@@ -291,7 +291,7 @@ function buildModelN1Section(
       p('dengan seorang wanita:', { before: 60, after: 40 }),
       keyValueTable([
         ['', 'Nama lengkap dan alias', valOrDots(ibuAlias)],
-        ['', 'Nomor Induk Kependudukan (NIK)', valOrDots(ortu.ibu.nik)],
+        ['', 'NIK', valOrDots(ortu.ibu.nik)],
         ['', 'Tempat dan tanggal lahir', formatTtl(ortu.ibu.tempatLahir, ortu.ibu.tanggalLahir)],
         ['', 'Kewarganegaraan', valOrDots(ortu.ibu.kewarganegaraan)],
         ['', 'Agama', valOrDots(ortu.ibu.agama)],
@@ -328,7 +328,7 @@ function buildModelN2Section(
   const leftSigLines = [
     'Diterima tanggal : .............................',
     'Yang menerima,',
-    'Kepala KUA Kecamatan Batealit',
+    'Kepala KUA Batealit',
     '',
     '',
     namaKepalaKua ? namaKepalaKua : '( .......................................... )',
@@ -355,7 +355,7 @@ function buildModelN2Section(
         { after: 80 },
       ),
       p('Kepada Yth.'),
-      p('Kepala KUA Kecamatan Batealit'),
+      p('Kepala KUA Batealit'),
       p('di Batealit, Jepara', { after: 100 }),
       p(
         'Dengan hormat, kami mengajukan permohonan kehendak nikah untuk atas nama:',
@@ -437,7 +437,7 @@ function buildModelN4Section(form: PendaftaranFormData): ISectionOptions {
       keyValueTable([
         ['1.', 'Nama lengkap dan alias', valOrDots(calonSuami.alias ? `${calonSuami.nama} / ${calonSuami.alias}` : calonSuami.nama)],
         ['2.', 'Bin', valOrDots(calonSuami.binBinti || orangTuaSuami.ayah.nama)],
-        ['3.', 'Nomor Induk Kependudukan (NIK)', valOrDots(calonSuami.nik)],
+        ['3.', 'NIK', valOrDots(calonSuami.nik)],
         ['4.', 'Tempat dan tanggal lahir', formatTtl(calonSuami.tempatLahir, calonSuami.tanggalLahir)],
         ['5.', 'Kewarganegaraan', valOrDots(calonSuami.kewarganegaraan)],
         ['6.', 'Agama', valOrDots(calonSuami.agama)],
@@ -448,7 +448,7 @@ function buildModelN4Section(form: PendaftaranFormData): ISectionOptions {
       keyValueTable([
         ['1.', 'Nama lengkap dan alias', valOrDots(calonIstri.alias ? `${calonIstri.nama} / ${calonIstri.alias}` : calonIstri.nama)],
         ['2.', 'Binti', valOrDots(calonIstri.binBinti || orangTuaIstri.ayah.nama)],
-        ['3.', 'Nomor Induk Kependudukan (NIK)', valOrDots(calonIstri.nik)],
+        ['3.', 'NIK', valOrDots(calonIstri.nik)],
         ['4.', 'Tempat dan tanggal lahir', formatTtl(calonIstri.tempatLahir, calonIstri.tanggalLahir)],
         ['5.', 'Kewarganegaraan', valOrDots(calonIstri.kewarganegaraan)],
         ['6.', 'Agama', valOrDots(calonIstri.agama)],
@@ -744,7 +744,7 @@ function buildSptjmSection(form: PendaftaranFormData): ISectionOptions {
         ['', 'Alamat', valOrDots(waliNikah.alamat.alamatLengkap)],
       ]),
       p(
-        `Dengan ini menyatakan bahwa pengajuan perkawinan pada Hari/Tanggal/Jam: ${formatHariTanggalIndonesia(akadNikah.tanggalAkad)} pukul ${akadNikah.jamAkad} WIB beserta seluruh berkas persyaratan yang disampaikan kepada KUA Kecamatan Batealit adalah SUDAH BENAR DAN AKURAT sesuai keadaan sebenarnya.`,
+        `Dengan ini menyatakan bahwa pengajuan perkawinan pada Hari/Tanggal/Jam: ${formatHariTanggalIndonesia(akadNikah.tanggalAkad)} pukul ${akadNikah.jamAkad} WIB beserta seluruh berkas persyaratan yang disampaikan kepada KUA Batealit adalah SUDAH BENAR DAN AKURAT sesuai keadaan sebenarnya.`,
         { before: 80, after: 60, align: AlignmentType.JUSTIFIED },
       ),
       p(
@@ -828,7 +828,7 @@ function buildSuratKuasaSection(form: PendaftaranFormData): ISectionOptions {
         ['3.', 'Alamat', valOrDots(suratKuasa.penerimaAlamat)],
       ]),
       p(
-        `Untuk mewakili saya mengurus surat-surat persyaratan Nikah dan mendaftarkan nikah ke Kantor Urusan Agama (KUA) Kecamatan Batealit, Kabupaten Jepara untuk pelaksanaan akad nikah pada tanggal ${formatTanggalIndonesia(akadNikah.tanggalAkad)}.`,
+        `Untuk mewakili saya mengurus surat-surat persyaratan Nikah dan mendaftarkan nikah ke Kantor Urusan Agama Batealit, Kabupaten Jepara untuk pelaksanaan akad nikah pada tanggal ${formatTanggalIndonesia(akadNikah.tanggalAkad)}.`,
         { before: 120, after: 80, align: AlignmentType.JUSTIFIED },
       ),
       p('Demikian Surat Kuasa ini dibuat dengan sebenar-benarnya agar dapat dipergunakan sebagaimana mestinya.', {
@@ -884,7 +884,7 @@ function buildPernyataanBedaDataSection(form: PendaftaranFormData): ISectionOpti
         ['4.', 'Alamat', valOrDots(alamat)],
       ]),
       p(
-        `Dengan ini menyatakan dengan sesungguhnya bahwa terkait perbedaan data pada dokumen kependudukan/pendidikan, saya memilih ${pernyataanBedaData.pilihanField} yaitu "${valOrDots(pernyataanBedaData.nilaiYangDipilih)}" sesuai yang terdapat pada ${pernyataanBedaData.dokumenAcuan}* sebagai data yang benar dan resmi untuk pencatatan pernikahan di KUA Kecamatan Batealit.`,
+        `Dengan ini menyatakan dengan sesungguhnya bahwa terkait perbedaan data pada dokumen kependudukan/pendidikan, saya memilih ${pernyataanBedaData.pilihanField} yaitu "${valOrDots(pernyataanBedaData.nilaiYangDipilih)}" sesuai yang terdapat pada ${pernyataanBedaData.dokumenAcuan}* sebagai data yang benar dan resmi untuk pencatatan pernikahan di KUA Batealit.`,
         { before: 120, after: 80, align: AlignmentType.JUSTIFIED },
       ),
       p(
@@ -974,7 +974,7 @@ export async function exportSelectedDocumentsToWord(
   }
 
   const doc = new Document({
-    creator: 'KUA Kecamatan Batealit',
+    creator: 'KUA Batealit',
     title: `Berkas Nikah ${form.calonSuami.nama || 'Catin'} & ${form.calonIstri.nama || 'Catin'}`,
     sections,
   });

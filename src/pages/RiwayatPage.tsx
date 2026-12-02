@@ -85,7 +85,7 @@ export function RiwayatPage() {
             {profile?.role === 'admin_desa'
               ? `Arsip Pendaftaran Warga Desa ${profile.namaDesa || profile.desaId}`
               : profile?.role === 'admin_kua'
-                ? 'Seluruh Arsip Pendaftaran KUA Kecamatan Batealit'
+                ? 'Seluruh Arsip Pendaftaran KUA Batealit'
                 : 'Arsip Pribadi Akun Anda'}
           </p>
           <h1 className="text-3xl font-bold text-slate-900 mt-1">

@@ -89,7 +89,7 @@ export const DESA_BATEALIT: DesaBatealitInfo[] = [
 ];
 
 export const ALAMAT_KANTOR_KUA_BATEALIT =
-  'Kantor Urusan Agama (KUA) Kecamatan Batealit, Jl. Raya Mindahan - Batealit, Kecamatan Batealit, Kabupaten Jepara';
+  'Kantor Urusan Agama Batealit, Jl. Raya Mindahan - Batealit, Kecamatan Batealit, Kabupaten Jepara';
 
 export function getDefaultDesaProfile(desaId: string): DesaProfile {
   const found = DESA_BATEALIT.find((d) => d.desaId === desaId) ?? DESA_BATEALIT[1];

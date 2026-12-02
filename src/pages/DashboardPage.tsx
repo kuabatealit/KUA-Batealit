@@ -151,7 +151,7 @@ export function DashboardPage() {
               Kementerian Agama Republik Indonesia · Kabupaten Jepara
             </p>
             <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 mt-3 leading-tight [text-wrap:balance]">
-              Sistem Informasi &amp; Pemberkasan Nikah KUA Kecamatan Batealit
+              Sistem Informasi &amp; Pemberkasan Nikah KUA Batealit
             </h1>
             <p className="text-sm sm:text-base text-slate-600 mt-4 leading-relaxed max-w-2xl">
               Pantau jadwal akad nikah publik secara transparan dilengkapi konversi
@@ -183,7 +183,7 @@ export function DashboardPage() {
         <div className="lg:col-span-5 relative rounded-2xl overflow-hidden border border-slate-200 bg-emerald-950 aspect-[1376/768] lg:aspect-auto lg:min-h-[240px]">
           <img
             src={KUA_BANNER_SRC}
-            alt="Gedung Kantor Urusan Agama Kecamatan Batealit Jepara"
+            alt="Gedung Kantor Urusan Agama Batealit Jepara"
             className="absolute inset-0 w-full h-full object-cover object-[center_58%]"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/25 to-transparent flex flex-col justify-end p-6 text-white">

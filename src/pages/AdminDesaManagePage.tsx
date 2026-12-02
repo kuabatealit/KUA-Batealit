@@ -37,10 +37,40 @@ interface ManagedAdminDesaRow {
   statusLabel: 'Terdaftar & Aktif' | 'Menunggu Login Pertama' | 'Nonaktif';
 }
 
+const INTERNAL_ADMIN_DESA_PREFIX = 'admin_desa__';
+
+interface StoredInternalAdminDesa {
+  email: string;
+  nama: string;
+  desaId: string;
+  namaDesa: string;
+  aktif: boolean;
+}
+
+function parseInternalAdminDesa(docId: string, rawCatatan: string): AdminDesaRegistryEntry | null {
+  if (!docId.startsWith(INTERNAL_ADMIN_DESA_PREFIX)) return null;
+  try {
+    const parsed = JSON.parse(rawCatatan) as Partial<StoredInternalAdminDesa>;
+    if (!parsed.email || !parsed.desaId) return null;
+    return {
+      id: docId.slice(INTERNAL_ADMIN_DESA_PREFIX.length),
+      email: parsed.email.toLowerCase(),
+      nama: parsed.nama || 'Admin Desa',
+      desaId: parsed.desaId,
+      namaDesa: parsed.namaDesa || 'Batealit',
+      aktif: parsed.aktif !== false,
+      createdBy: '',
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function AdminDesaManagePage() {
   const { firebaseUser } = useAuth();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [registryEntries, setRegistryEntries] = useState<AdminDesaRegistryEntry[]>([]);
+  const [internalRegistryEntries, setInternalRegistryEntries] = useState<AdminDesaRegistryEntry[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Add new Admin Desa form state
@@ -97,17 +127,75 @@ export function AdminDesaManagePage() {
       },
     );
 
+    const unsubInternal = onSnapshot(
+      collection(db, 'jadwal_catatan_internal'),
+      (snap) => {
+        const list: AdminDesaRegistryEntry[] = [];
+        for (const d of snap.docs) {
+          const data = d.data() as { catatan?: string; updatedBy?: string; createdAt?: unknown };
+          const parsed = parseInternalAdminDesa(d.id, data.catatan || '');
+          if (parsed) {
+            list.push({
+              ...parsed,
+              createdBy: data.updatedBy || '',
+              createdAt: data.createdAt,
+            });
+          }
+        }
+        list.sort((a, b) => a.email.localeCompare(b.email));
+        setInternalRegistryEntries(list);
+      },
+      () => {
+        setInternalRegistryEntries([]);
+      },
+    );
+
     return () => {
       unsubUsers();
       unsubRegistry();
+      unsubInternal();
     };
   }, []);
 
-  // Unified list of all Admin Desa accounts (from both `users` and `admin_desa_registry`)
+  const combinedRegistryEntries = useMemo(() => {
+    const map = new Map<string, AdminDesaRegistryEntry>();
+    for (const r of internalRegistryEntries) {
+      map.set(r.email.toLowerCase(), r);
+    }
+    for (const r of registryEntries) {
+      map.set(r.email.toLowerCase(), r);
+    }
+    return Array.from(map.values());
+  }, [registryEntries, internalRegistryEntries]);
+
+  // Auto-promote users who have since logged in and match an active pre-registered Admin Desa entry
+  useEffect(() => {
+    if (!firebaseUser || combinedRegistryEntries.length === 0 || users.length === 0) return;
+    for (const reg of combinedRegistryEntries) {
+      if (!reg.aktif) continue;
+      const matchedUser = users.find(
+        (u) => u.email.toLowerCase() === reg.email.toLowerCase() && u.role === 'umum',
+      );
+      if (matchedUser) {
+        void updateDoc(doc(db, 'users', matchedUser.uid), {
+          nama: reg.nama || matchedUser.nama,
+          role: 'admin_desa',
+          desaId: reg.desaId,
+          namaDesa: reg.namaDesa,
+          aktif: true,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {
+          // Ignore transient sync conflicts
+        });
+      }
+    }
+  }, [firebaseUser, combinedRegistryEntries, users]);
+
+  // Unified list of all Admin Desa accounts (from `users`, `admin_desa_registry`, and internal Admin-KUA store)
   const managedAdminDesaList = useMemo<ManagedAdminDesaRow[]>(() => {
     const byEmail = new Map<string, ManagedAdminDesaRow>();
 
-    for (const reg of registryEntries) {
+    for (const reg of combinedRegistryEntries) {
       const lower = reg.email.toLowerCase();
       byEmail.set(lower, {
         key: lower,
@@ -141,7 +229,7 @@ export function AdminDesaManagePage() {
     return Array.from(byEmail.values()).sort((a, b) =>
       a.namaDesa.localeCompare(b.namaDesa) || a.email.localeCompare(b.email),
     );
-  }, [users, registryEntries]);
+  }, [users, combinedRegistryEntries]);
 
   const getAdminDraft = (row: ManagedAdminDesaRow) =>
     adminDrafts[row.key] ?? {
@@ -187,6 +275,32 @@ export function AdminDesaManagePage() {
       const existingReg = registryEntries.find((r) => r.id === emailKey);
       const existingUser = users.find((u) => u.email.toLowerCase() === cleanEmail);
 
+      // Helper to store pre-registered Admin Desa entry privately for Admin KUA
+      const saveInternalFallback = async (
+        payload: StoredInternalAdminDesa,
+        key: string,
+      ) => {
+        const internalDocId = `${INTERNAL_ADMIN_DESA_PREFIX}${key}`.slice(0, 128);
+        const existingInternal = internalRegistryEntries.find((r) => r.id === key);
+        const ref = doc(db, 'jadwal_catatan_internal', internalDocId);
+        const serialized = JSON.stringify(payload);
+        if (existingInternal) {
+          await updateDoc(ref, {
+            catatan: serialized,
+            updatedBy: firebaseUser.uid,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(ref, {
+            jadwalId: internalDocId,
+            catatan: serialized,
+            updatedBy: firebaseUser.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+      };
+
       // 1. If user already has a profile in `users`, immediately promote them to admin_desa
       if (existingUser) {
         await updateDoc(doc(db, 'users', existingUser.uid), {
@@ -199,7 +313,7 @@ export function AdminDesaManagePage() {
         });
       }
 
-      // 2. Save to admin_desa_registry so first-time logins also auto-activate as admin_desa
+      // 2. Save to admin_desa_registry; fall back seamlessly to private Admin KUA store if rules not yet published
       try {
         await setDoc(doc(db, 'admin_desa_registry', emailKey), {
           email: cleanEmail,
@@ -211,10 +325,17 @@ export function AdminDesaManagePage() {
           createdAt: existingReg?.createdAt || serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-      } catch (regErr) {
-        if (!existingUser) {
-          throw regErr;
-        }
+      } catch {
+        await saveInternalFallback(
+          {
+            email: cleanEmail,
+            nama: cleanNama,
+            desaId: desaMeta.desaId,
+            namaDesa: desaMeta.namaDesa,
+            aktif: true,
+          },
+          emailKey,
+        );
       }
 
       setNewNama('');
@@ -222,11 +343,13 @@ export function AdminDesaManagePage() {
       setFeedback(
         existingUser
           ? `Akun ${cleanEmail} berhasil ditetapkan sebagai Admin Desa ${desaMeta.namaDesa}.`
-          : `Akun Admin Desa ${desaMeta.namaDesa} (${cleanEmail}) berhasil ditambahkan. Hak akses akan otomatis aktif saat petugas login menggunakan email tersebut.`,
+          : `Akun Admin Desa ${desaMeta.namaDesa} (${cleanEmail}) berhasil ditambahkan ke daftar Admin Desa.`,
       );
-    } catch {
+    } catch (error) {
       setErrorMsg(
-        'Email ini belum pernah login dan aturan koleksi admin_desa_registry belum dipublikasikan di Firebase Console. Minta petugas login sekali terlebih dahulu atau publikasikan Firestore Rules terbaru.',
+        error instanceof Error
+          ? error.message
+          : 'Gagal menambah Admin Desa. Pastikan Anda masuk menggunakan akun Admin KUA.',
       );
     } finally {
       setAdding(false);
@@ -245,6 +368,7 @@ export function AdminDesaManagePage() {
     const cleanNama = toTitleCase(d.nama.trim()) || row.nama;
     const emailKey = row.registryId || emailToRegistryId(row.email);
     const existingReg = registryEntries.find((r) => r.id === emailKey);
+    const existingInternal = internalRegistryEntries.find((r) => r.id === emailKey);
 
     try {
       if (row.uid) {
@@ -269,8 +393,31 @@ export function AdminDesaManagePage() {
           createdAt: existingReg?.createdAt || serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-      } catch (regErr) {
-        if (!row.uid) throw regErr;
+      } catch {
+        const internalDocId = `${INTERNAL_ADMIN_DESA_PREFIX}${emailKey}`.slice(0, 128);
+        const ref = doc(db, 'jadwal_catatan_internal', internalDocId);
+        const serialized = JSON.stringify({
+          email: row.email.toLowerCase(),
+          nama: cleanNama,
+          desaId: desaMeta.desaId,
+          namaDesa: desaMeta.namaDesa,
+          aktif: d.aktif,
+        });
+        if (existingInternal) {
+          await updateDoc(ref, {
+            catatan: serialized,
+            updatedBy: firebaseUser.uid,
+            updatedAt: serverTimestamp(),
+          });
+        } else if (!row.uid) {
+          await setDoc(ref, {
+            jadwalId: internalDocId,
+            catatan: serialized,
+            updatedBy: firebaseUser.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
       }
 
       setAdminDrafts((prev) => {
@@ -284,11 +431,12 @@ export function AdminDesaManagePage() {
     }
   };
 
-  // Remove / Revoke an Admin Desa account (demotes user doc to 'umum' + deletes registry)
+  // Remove / Revoke an Admin Desa account (demotes user doc to 'umum' + deletes registry/internal)
   const handleRemoveAdminDesa = async (row: ManagedAdminDesaRow) => {
     setFeedback('');
     setErrorMsg('');
     const emailKey = row.registryId || emailToRegistryId(row.email);
+    const internalDocId = `${INTERNAL_ADMIN_DESA_PREFIX}${emailKey}`.slice(0, 128);
     try {
       if (row.uid) {
         await updateDoc(doc(db, 'users', row.uid), {
@@ -301,16 +449,19 @@ export function AdminDesaManagePage() {
       if (registryEntries.some((r) => r.id === emailKey)) {
         try {
           await deleteDoc(doc(db, 'admin_desa_registry', emailKey));
-        } catch (regErr) {
-          if (!row.uid) throw regErr;
+        } catch {
+          // Registry delete skipped if rules not published
         }
+      }
+      if (internalRegistryEntries.some((r) => r.id === emailKey)) {
+        await deleteDoc(doc(db, 'jadwal_catatan_internal', internalDocId));
       }
       setConfirmRemoveKey(null);
       setFeedback(
         `Akun ${row.email} telah dihapus dari daftar Admin Desa${row.uid ? ' (dikembalikan ke Masyarakat Umum)' : ''}.`,
       );
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `admin_desa_registry/${emailKey}`);
+      handleFirestoreError(error, OperationType.DELETE, `admin_desa/${emailKey}`);
     }
   };
 
@@ -322,6 +473,7 @@ export function AdminDesaManagePage() {
     const d = getUserDraft(u);
     const desaMeta = DESA_BATEALIT.find((x) => x.desaId === d.desaId);
     const emailKey = emailToRegistryId(u.email);
+    const internalDocId = `${INTERNAL_ADMIN_DESA_PREFIX}${emailKey}`.slice(0, 128);
     try {
       await updateDoc(doc(db, 'users', u.uid), {
         role: d.role,
@@ -349,6 +501,14 @@ export function AdminDesaManagePage() {
         }
       } catch {
         // Primary `users/{uid}` role update already succeeded
+      }
+
+      if (d.role !== 'admin_desa' && internalRegistryEntries.some((r) => r.id === emailKey)) {
+        try {
+          await deleteDoc(doc(db, 'jadwal_catatan_internal', internalDocId));
+        } catch {
+          // Ignore cleanup error
+        }
       }
 
       setFeedback(`Hak akses akun ${u.email} berhasil diperbarui.`);

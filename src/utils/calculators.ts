@@ -249,10 +249,10 @@ export function determineWaliNikah(
     if (ans === 'adhol') {
       return {
         jenisWali: 'hakim',
-        statusWali: 'Wali Hakim (Kepala KUA Kecamatan Batealit)',
+        statusWali: 'Wali Hakim (Kepala KUA Batealit)',
         kelompok: 'Wali Hakim — Wali Nasab Adhol',
         dasarHukum: 'KHI Pasal 23 ayat (2) & PMA No. 20 Tahun 2019',
-        penjelasan: `${rank.label} menolak menjadi wali (adhol). Perwalian berpindah kepada Wali Hakim (Kepala KUA Kecamatan Batealit) setelah adanya putusan/penetapan Wali Adhol dari Pengadilan Agama.`,
+        penjelasan: `${rank.label} menolak menjadi wali (adhol). Perwalian berpindah kepada Wali Hakim (Kepala KUA Batealit) setelah adanya putusan/penetapan Wali Adhol dari Pengadilan Agama.`,
         butuhPenetapanPA: true,
       };
     }
@@ -270,11 +270,11 @@ export function determineWaliNikah(
 
   return {
     jenisWali: 'hakim',
-    statusWali: 'Wali Hakim (Kepala KUA Kecamatan Batealit)',
+    statusWali: 'Wali Hakim (Kepala KUA Batealit)',
     kelompok: 'Wali Hakim — Tidak Ada Wali Nasab yang Memenuhi Syarat',
     dasarHukum: 'KHI Pasal 23 ayat (1) & PMA No. 20 Tahun 2019',
     penjelasan:
-      'Seluruh urutan wali nasab tidak ada, tidak memenuhi syarat, atau mafqud (tidak diketahui keberadaannya). Perwalian secara sah dilaksanakan oleh Wali Hakim (Kepala KUA Kecamatan Batealit).',
+      'Seluruh urutan wali nasab tidak ada, tidak memenuhi syarat, atau mafqud (tidak diketahui keberadaannya). Perwalian secara sah dilaksanakan oleh Wali Hakim (Kepala KUA Batealit).',
     butuhPenetapanPA: false,
   };
 }

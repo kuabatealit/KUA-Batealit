@@ -116,7 +116,7 @@ function ModelN1View({
       <FieldRows
         rows={[
           ['1.', 'Nama', val(namaAlias)],
-          ['2.', 'Nomor Induk Kependudukan (NIK)', val(catin.nik)],
+          ['2.', 'NIK', val(catin.nik)],
           ['3.', 'Jenis Kelamin', catin.jenisKelamin],
           ['4.', 'Tempat dan tanggal lahir', formatTtl(catin.tempatLahir, catin.tanggalLahir)],
           ['5.', 'Kewarganegaraan', val(catin.kewarganegaraan)],
@@ -131,7 +131,7 @@ function ModelN1View({
       <FieldRows
         rows={[
           ['', 'Nama lengkap dan alias', val(ayahAlias)],
-          ['', 'Nomor Induk Kependudukan (NIK)', val(ortu.ayah.nik)],
+          ['', 'NIK', val(ortu.ayah.nik)],
           ['', 'Tempat dan tanggal lahir', formatTtl(ortu.ayah.tempatLahir, ortu.ayah.tanggalLahir)],
           ['', 'Kewarganegaraan', val(ortu.ayah.kewarganegaraan)],
           ['', 'Agama', val(ortu.ayah.agama)],
@@ -144,7 +144,7 @@ function ModelN1View({
       <FieldRows
         rows={[
           ['', 'Nama lengkap dan alias', val(ibuAlias)],
-          ['', 'Nomor Induk Kependudukan (NIK)', val(ortu.ibu.nik)],
+          ['', 'NIK', val(ortu.ibu.nik)],
           ['', 'Tempat dan tanggal lahir', formatTtl(ortu.ibu.tempatLahir, ortu.ibu.tanggalLahir)],
           ['', 'Kewarganegaraan', val(ortu.ibu.kewarganegaraan)],
           ['', 'Agama', val(ortu.ibu.agama)],
@@ -221,7 +221,7 @@ function ModelN2View({
 
       <div style={{ marginBottom: '12pt' }}>
         <div>Kepada Yth.</div>
-        <div>Kepala KUA Kecamatan Batealit / PPN LN</div>
+        <div>Kepala KUA Batealit / PPN LN</div>
         <div>di Batealit, Jepara</div>
       </div>
 
@@ -357,7 +357,7 @@ function ModelN4View({ form }: { form: PendaftaranFormData }) {
             val(calonSuami.alias ? `${calonSuami.nama} / ${calonSuami.alias}` : calonSuami.nama),
           ],
           ['2.', 'Bin', val(calonSuami.binBinti || orangTuaSuami.ayah.nama)],
-          ['3.', 'Nomor Induk Kependudukan (NIK)', val(calonSuami.nik)],
+          ['3.', 'NIK', val(calonSuami.nik)],
           ['4.', 'Tempat dan tanggal lahir', formatTtl(calonSuami.tempatLahir, calonSuami.tanggalLahir)],
           ['5.', 'Kewarganegaraan', val(calonSuami.kewarganegaraan)],
           ['6.', 'Agama', val(calonSuami.agama)],
@@ -375,7 +375,7 @@ function ModelN4View({ form }: { form: PendaftaranFormData }) {
             val(calonIstri.alias ? `${calonIstri.nama} / ${calonIstri.alias}` : calonIstri.nama),
           ],
           ['2.', 'Binti', val(calonIstri.binBinti || orangTuaIstri.ayah.nama)],
-          ['3.', 'Nomor Induk Kependudukan (NIK)', val(calonIstri.nik)],
+          ['3.', 'NIK', val(calonIstri.nik)],
           ['4.', 'Tempat dan tanggal lahir', formatTtl(calonIstri.tempatLahir, calonIstri.tanggalLahir)],
           ['5.', 'Kewarganegaraan', val(calonIstri.kewarganegaraan)],
           ['6.', 'Agama', val(calonIstri.agama)],
@@ -781,7 +781,7 @@ function SptjmView({ form }: { form: PendaftaranFormData }) {
           {formatHariTanggalIndonesia(akadNikah.tanggalAkad)} pukul {akadNikah.jamAkad} WIB
         </strong>
         , dan menyatakan dengan penuh tanggung jawab bahwa seluruh berkas persyaratan nikah yang
-        kami serahkan kepada <strong>KUA Kecamatan Batealit</strong> adalah{' '}
+        kami serahkan kepada <strong>KUA Batealit</strong> adalah{' '}
         <strong>SUDAH BENAR DAN AKURAT</strong>.
       </p>
 
@@ -881,7 +881,7 @@ function SuratKuasaView({ form }: { form: PendaftaranFormData }) {
 
       <p style={{ margin: '16pt 0 12pt 0', textAlign: 'justify', lineHeight: 1.6 }}>
         Untuk mewakili saya mengurus surat-surat persyaratan Nikah dan mendaftarkan nikah ke{' '}
-        <strong>Kantor Urusan Agama Kec. Batealit Jepara</strong> untuk rencana akad nikah pada
+        <strong>Kantor Urusan Agama Batealit Jepara</strong> untuk rencana akad nikah pada
         tanggal <strong>{formatTanggalIndonesia(akadNikah.tanggalAkad)}</strong>.
       </p>
 
@@ -1008,7 +1008,7 @@ function PernyataanBedaDataView({ form }: { form: PendaftaranFormData }) {
             </span>
           </React.Fragment>
         ))}{' '}
-        * untuk digunakan pada pencatatan dan penerbitan Buku Nikah di KUA Kecamatan Batealit.
+        * untuk digunakan pada pencatatan dan penerbitan Buku Nikah di KUA Batealit.
       </p>
 
       <p style={{ margin: '0 0 26pt 0', textAlign: 'justify', lineHeight: 1.6 }}>

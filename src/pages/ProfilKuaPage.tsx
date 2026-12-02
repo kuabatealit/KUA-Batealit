@@ -55,7 +55,7 @@ export function ProfilKuaPage() {
     try {
       await setDoc(doc(db, 'desa_profiles', KUA_PROFILE_DESA_DOC_ID), {
         desaId: KUA_PROFILE_DESA_DOC_ID,
-        namaDesa: 'KUA Kecamatan Batealit',
+        namaDesa: 'KUA Batealit',
         namaPetinggi: namaKepalaKua.trim().slice(0, 120),
         alamatKantorDesa: encodeKuaAlamatAndNip(nipKepalaKua, alamatKantorKua),
         kodePos: '59461',
@@ -142,7 +142,7 @@ export function ProfilKuaPage() {
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                Profil Kepala KUA Kecamatan Batealit
+                Profil Kepala KUA Batealit
               </h2>
               <p className="text-xs text-slate-500">
                 Otomatis terisi pada kolom tanda tangan Kepala KUA di formulir Model N2.
@@ -195,7 +195,7 @@ export function ProfilKuaPage() {
               htmlFor="kua-alamat"
               className="block text-xs font-semibold text-slate-700 mb-1"
             >
-              Alamat Kantor KUA Kecamatan Batealit
+              Alamat Kantor KUA Batealit
             </label>
             <textarea
               id="kua-alamat"
@@ -224,7 +224,7 @@ export function ProfilKuaPage() {
           <div className="bg-slate-50 border border-slate-200 rounded-xl p-5 text-center font-serif text-sm text-slate-900 space-y-1">
             <p>Diterima tanggal : .............................</p>
             <p>Yang menerima,</p>
-            <p>Kepala KUA Kecamatan Batealit</p>
+            <p>Kepala KUA Batealit</p>
             <div className="h-14" />
             {namaKepalaKua.trim() ? (
               <>

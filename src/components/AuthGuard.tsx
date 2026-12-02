@@ -111,7 +111,7 @@ export function RoleRoute({
               <span className="font-semibold text-slate-900">
                 {allowed.map((r) => (r === 'admin_kua' ? 'Admin KUA' : 'Admin Desa')).join(' / ')}
               </span>
-              . Hubungi Admin KUA Kecamatan Batealit untuk penetapan peran akun desa Anda.
+              . Hubungi Admin KUA Batealit untuk penetapan peran akun desa Anda.
             </p>
             <Link
               to="/"

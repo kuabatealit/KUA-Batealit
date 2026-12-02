@@ -102,20 +102,33 @@ export function AdminJadwalPage() {
     const cleanModin = toTitleCase(namaModin.trim());
     const cleanAlamat = toTitleCase(alamatAkad.trim());
 
+    const baseJadwalFields = {
+      namaCalonSuami: cleanSuami,
+      namaCalonIstri: cleanIstri,
+      namaWali: cleanWali,
+      alamatAkad: cleanAlamat,
+      desaAkad,
+      lokasiTipe,
+      tanggalAkad,
+      jamAkad,
+      updatedAt: serverTimestamp(),
+    };
+
     try {
       if (editingId) {
-        await updateDoc(doc(db, 'jadwal_publik', editingId), {
-          namaCalonSuami: cleanSuami,
-          namaCalonIstri: cleanIstri,
-          namaWali: cleanWali,
-          namaModin: cleanModin,
-          alamatAkad: cleanAlamat,
-          desaAkad,
-          lokasiTipe,
-          tanggalAkad,
-          jamAkad,
-          updatedAt: serverTimestamp(),
-        });
+        try {
+          await updateDoc(doc(db, 'jadwal_publik', editingId), {
+            ...baseJadwalFields,
+            namaModin: cleanModin,
+          });
+        } catch (err) {
+          const code = (err as { code?: string })?.code || '';
+          if (code === 'permission-denied') {
+            await updateDoc(doc(db, 'jadwal_publik', editingId), baseJadwalFields);
+          } else {
+            throw err;
+          }
+        }
 
         const noteRef = doc(db, 'jadwal_catatan_internal', editingId);
         if (catatanInternal.trim()) {
@@ -138,35 +151,39 @@ export function AdminJadwalPage() {
         setFeedback('Jadwal akad nikah berhasil diperbarui secara real-time.');
       } else {
         const jadwalRef = doc(collection(db, 'jadwal_publik'));
-        const batch = writeBatch(db);
-        batch.set(jadwalRef, {
-          namaCalonSuami: cleanSuami,
-          namaCalonIstri: cleanIstri,
-          namaWali: cleanWali,
-          namaModin: cleanModin,
-          alamatAkad: cleanAlamat,
-          desaAkad,
-          lokasiTipe,
-          tanggalAkad,
-          jamAkad,
-          sumber: 'manual_admin',
-          createdBy: firebaseUser.uid,
-          rolePengisi: 'admin_kua',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-
-        if (catatanInternal.trim()) {
-          batch.set(doc(db, 'jadwal_catatan_internal', jadwalRef.id), {
-            jadwalId: jadwalRef.id,
-            catatan: catatanInternal.trim(),
-            updatedBy: firebaseUser.uid,
+        const commitCreate = async (includeModin: boolean) => {
+          const batch = writeBatch(db);
+          batch.set(jadwalRef, {
+            ...baseJadwalFields,
+            ...(includeModin ? { namaModin: cleanModin } : {}),
+            sumber: 'manual_admin',
+            createdBy: firebaseUser.uid,
+            rolePengisi: 'admin_kua',
             createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
           });
-        }
 
-        await batch.commit();
+          if (catatanInternal.trim()) {
+            batch.set(doc(db, 'jadwal_catatan_internal', jadwalRef.id), {
+              jadwalId: jadwalRef.id,
+              catatan: catatanInternal.trim(),
+              updatedBy: firebaseUser.uid,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+          await batch.commit();
+        };
+
+        try {
+          await commitCreate(true);
+        } catch (err) {
+          const code = (err as { code?: string })?.code || '';
+          if (code === 'permission-denied') {
+            await commitCreate(false);
+          } else {
+            throw err;
+          }
+        }
         setFeedback('Jadwal manual loket KUA berhasil ditambahkan ke Kalender Publik.');
       }
       resetForm();

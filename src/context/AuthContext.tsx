@@ -10,6 +10,7 @@ import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
@@ -59,6 +60,7 @@ interface AuthContextValue {
   loginWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (nama: string, email: string, password: string) => Promise<{ needsVerification: boolean }>;
+  sendPasswordReset: (email: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
   logout: () => Promise<void>;
   refreshAuthUser: () => Promise<void>;
@@ -311,6 +313,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { needsVerification: false };
   };
 
+  const sendPasswordReset = async (email: string) => {
+    await sendPasswordResetEmail(auth, email.trim());
+  };
+
   const resendVerificationEmail = async () => {
     if (auth.currentUser && !auth.currentUser.emailVerified) {
       await sendEmailVerification(auth.currentUser);
@@ -359,6 +365,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loginWithGoogle,
     loginWithEmail,
     registerWithEmail,
+    sendPasswordReset,
     resendVerificationEmail,
     logout,
     refreshAuthUser,

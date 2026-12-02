@@ -110,7 +110,7 @@ export function createInitialPendaftaranForm(
       tanggalAkad: akadIso,
       jamAkad: '09:00',
       lokasiTipe: 'kua',
-      tempatAkad: 'Kantor KUA Kecamatan Batealit',
+      tempatAkad: 'Kantor KUA Batealit',
       desaAkad: profil.namaDesa,
       alamatAkad: ALAMAT_KANTOR_KUA_BATEALIT,
       namaModin: '',

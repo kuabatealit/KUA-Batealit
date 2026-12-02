@@ -287,7 +287,7 @@ export function Layout({ children }: { children: ReactNode }) {
             />
             <div>
               <p className="font-semibold text-slate-800">
-                Kantor Urusan Agama (KUA) Kecamatan Batealit
+                Kantor Urusan Agama Batealit
               </p>
               <p className="mt-0.5 text-xs text-slate-500">
                 Kabupaten Jepara, Provinsi Jawa Tengah · Melayani 11 Desa (Bantrung, Batealit, Bawu, Bringin, Geneng, Mindahan, Mindahan Kidul, Ngasem, Pekalongan, Raguklampitan, Somosari)
