@@ -303,3 +303,65 @@ export const DOC_TEMPLATES: DocTemplateMeta[] = [
     wajibUmum: false,
   },
 ];
+
+export interface RekomendasiNikahMeta {
+  mode: 'rekomendasi_nikah';
+  pemohonSide: 'suami' | 'istri';
+  tujuanKua: string;
+  tempatKuaTujuan: string;
+}
+
+export interface RekomendasiNikahRecord {
+  id: string;
+  savedAt: string;
+  pemohonSide: 'suami' | 'istri';
+  tujuanKua: string;
+  tempatKuaTujuan: string;
+  form: PendaftaranFormData;
+}
+
+export const REKOMENDASI_DOC_TEMPLATES: DocTemplateMeta[] = [
+  {
+    key: 'n1_suami',
+    nomor: '1A',
+    judul: 'Model N1 — Pengantar Nikah (Calon Suami)',
+    subjudul: 'Lampiran V Kepdirjen Bimas Islam No. 473/2020',
+    wajibUmum: true,
+  },
+  {
+    key: 'n1_istri',
+    nomor: '1B',
+    judul: 'Model N1 — Pengantar Nikah (Calon Istri)',
+    subjudul: 'Lampiran V Kepdirjen Bimas Islam No. 473/2020',
+    wajibUmum: true,
+  },
+  {
+    key: 'n2',
+    nomor: '2',
+    judul: 'Model N2 — Permohonan Kehendak Nikah',
+    subjudul: 'Bagian KUA / PPN LN tujuan diisi manual sesuai lokasi akad',
+    wajibUmum: true,
+  },
+  {
+    key: 'n4',
+    nomor: '3',
+    judul: 'Model N4 — Persetujuan Calon Pengantin',
+    subjudul: 'Lampiran VIII Kepdirjen Bimas Islam No. 473/2020',
+    wajibUmum: true,
+  },
+  {
+    key: 'n5',
+    nomor: '4',
+    judul: 'Model N5 — Surat Izin Orang Tua',
+    subjudul: 'Lampiran IX Kepdirjen Bimas Islam No. 473/2020 (Wajib jika usia < 21 tahun)',
+    wajibUmum: false,
+  },
+  {
+    key: 'pernyataan_status',
+    nomor: '5',
+    judul: 'Surat Keterangan / Pernyataan Status',
+    subjudul: 'Bermaterai 10.000 & Mengetahui Petinggi/Kepala Desa',
+    wajibUmum: true,
+  },
+];
+

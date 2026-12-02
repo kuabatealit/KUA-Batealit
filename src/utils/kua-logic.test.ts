@@ -213,3 +213,85 @@ test('Model N2 renders NO HP CATIN LAKI-LAKI, NO HP CATIN PEREMPUAN, and Kepala 
   assert.ok(html.includes('NO HP CATIN PEREMPUAN'));
   assert.ok(html.includes('085678901234'));
 });
+
+test('Surat Keterangan Wali uses uploaded Kabupaten Jepara logo and balanced 3-column kop surat', () => {
+  const form = createInitialPendaftaranForm();
+  const html = renderToStaticMarkup(
+    React.createElement(DocumentTemplateRenderer, {
+      templateKey: 'keterangan_wali',
+      form,
+    }),
+  );
+  assert.ok(
+    html.includes('/assets/aistudio/GKL10_Logo_Kabupaten_Jepara_-_Koleksilogo.com_44836cd8.png'),
+  );
+  assert.ok(html.includes('PEMERINTAH KABUPATEN JEPARA'));
+  assert.ok(html.includes('table-layout:fixed'));
+});
+
+test('Rekomendasi Nikah Model N2 supports manual KUA / PPN LN input and dotted blank fallback', () => {
+  const form = createInitialPendaftaranForm();
+  form.calonSuami.nama = 'Ahmad Fauzi';
+  form.calonIstri.nama = 'Siti Rahmawati';
+  form.calonSuami.noHp = '081111111111';
+  form.calonIstri.noHp = '082222222222';
+
+  // Case 1: Left blank for manual handwritten fill
+  const htmlBlank = renderToStaticMarkup(
+    React.createElement(DocumentTemplateRenderer, {
+      templateKey: 'n2',
+      form,
+      kuaProfile: {
+        namaKepalaKua: 'H. Ahmad Sholihin, S.Ag., M.H.',
+        nipKepalaKua: '19750512 200003 1 002',
+        alamatKantorKua: 'Jl. Raya Batealit KM 8, Jepara',
+      },
+      rekomendasi: {
+        mode: 'rekomendasi_nikah',
+        pemohonSide: 'suami',
+        tujuanKua: '',
+        tempatKuaTujuan: '',
+      },
+    }),
+  );
+  assert.ok(htmlBlank.includes('Kepala KUA / PPN LN'));
+  assert.ok(htmlBlank.includes('........................................................'));
+  assert.ok(!htmlBlank.includes('Kepala KUA Batealit'));
+  assert.ok(!htmlBlank.includes('NIP. 19750512'));
+  assert.ok(htmlBlank.includes('NO HP CATIN LAKI-LAKI'));
+  assert.ok(htmlBlank.includes('NO HP CATIN PEREMPUAN'));
+
+  // Case 2: Filled manually with destination KUA + pemohonSide = istri
+  const htmlManual = renderToStaticMarkup(
+    React.createElement(DocumentTemplateRenderer, {
+      templateKey: 'n2',
+      form,
+      rekomendasi: {
+        mode: 'rekomendasi_nikah',
+        pemohonSide: 'istri',
+        tujuanKua: 'Kecamatan Tahunan',
+        tempatKuaTujuan: 'Tahunan, Jepara',
+      },
+    }),
+  );
+  assert.ok(htmlManual.includes('Kepala KUA / PPN LN Kecamatan Tahunan'));
+  assert.ok(htmlManual.includes('di Tahunan, Jepara'));
+  assert.ok(htmlManual.includes('Siti Rahmawati'));
+
+  // Surat Pernyataan Status reflects pemohonSide = istri
+  const htmlStatus = renderToStaticMarkup(
+    React.createElement(DocumentTemplateRenderer, {
+      templateKey: 'pernyataan_status',
+      form,
+      rekomendasi: {
+        mode: 'rekomendasi_nikah',
+        pemohonSide: 'istri',
+        tujuanKua: 'Kecamatan Tahunan',
+        tempatKuaTujuan: 'Tahunan, Jepara',
+      },
+    }),
+  );
+  assert.ok(htmlStatus.includes('Siti Rahmawati'));
+  assert.ok(htmlStatus.includes('Perempuan'));
+});
+

@@ -35,6 +35,7 @@ export function Layout({ children }: { children: ReactNode }) {
     { to: '/', label: 'Dasbor' },
     { to: '/kalkulator', label: 'Kalkulator' },
     { to: '/daftar-nikah', label: 'Daftar Nikah' },
+    { to: '/rekomendasi-nikah', label: 'Rekomendasi Nikah' },
   ];
 
   if (firebaseUser) {
@@ -78,10 +79,10 @@ export function Layout({ children }: { children: ReactNode }) {
             <span className="font-display text-slate-900">KUA Batealit</span>
           </Link>
 
-          {/* Zone 2: 4–5 concise single-line text nav links */}
+          {/* Zone 2: Concise single-line text nav links */}
           <nav
             aria-label="Navigasi utama"
-            className="hidden md:flex items-center gap-7 text-sm font-medium"
+            className="hidden md:flex items-center gap-5 lg:gap-6 text-sm font-medium"
           >
             {navItems.map((item) => {
               const active = isActive(item.to);

@@ -2,12 +2,14 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
+  ImageRun,
   Packer,
   Paragraph,
   Table,
   TableCell,
   TableRow,
   TextRun,
+  VerticalAlign,
   WidthType,
   type ISectionOptions,
 } from 'docx';
@@ -18,6 +20,7 @@ import type {
   KuaProfile,
   OrangTuaPair,
   PendaftaranFormData,
+  RekomendasiNikahMeta,
 } from '../types/kua';
 import {
   formatHariTanggalIndonesia,
@@ -25,6 +28,21 @@ import {
   formatTtl,
 } from './formatters';
 import { calculateUsiaPadaTanggal } from './calculators';
+
+const JEPARA_LOGO_URL =
+  '/assets/aistudio/GKL10_Logo_Kabupaten_Jepara_-_Koleksilogo.com_44836cd8.png';
+
+async function fetchJeparaLogoBytes(): Promise<Uint8Array | null> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') return null;
+  try {
+    const res = await fetch(JEPARA_LOGO_URL);
+    if (!res.ok) return null;
+    const buf = await res.arrayBuffer();
+    return new Uint8Array(buf);
+  } catch {
+    return null;
+  }
+}
 
 // F4 exact dimensions in twips: 210mm = 11906 twips, 330mm = 18709 twips
 const F4_PAGE_PROPERTIES = {
@@ -321,19 +339,38 @@ function buildModelN1Section(
 function buildModelN2Section(
   form: PendaftaranFormData,
   kuaProfile?: KuaProfile,
+  rekomendasi?: RekomendasiNikahMeta,
 ): ISectionOptions {
   const { calonSuami, calonIstri, akadNikah, profilDesa } = form;
-  const namaKepalaKua = kuaProfile?.namaKepalaKua?.trim() || '';
-  const nipKepalaKua = kuaProfile?.nipKepalaKua?.trim() || '';
+  const isRekomendasi = rekomendasi?.mode === 'rekomendasi_nikah';
+  const tujuanKuaManual = rekomendasi?.tujuanKua?.trim() || '';
+  const tempatKuaManual = rekomendasi?.tempatKuaTujuan?.trim() || '';
+  const pemohonNama =
+    isRekomendasi && rekomendasi?.pemohonSide === 'istri'
+      ? calonIstri.nama
+      : calonSuami.nama;
+  const namaKepalaKua = !isRekomendasi ? kuaProfile?.namaKepalaKua?.trim() || '' : '';
+  const nipKepalaKua = !isRekomendasi ? kuaProfile?.nipKepalaKua?.trim() || '' : '';
+
   const leftSigLines = [
     'Diterima tanggal : .............................',
     'Yang menerima,',
-    'Kepala KUA Batealit',
+    isRekomendasi
+      ? `Kepala KUA / PPN LN ${tujuanKuaManual || '........................'}`
+      : 'Kepala KUA Batealit',
     '',
     '',
     namaKepalaKua ? namaKepalaKua : '( .......................................... )',
     ...(namaKepalaKua && nipKepalaKua ? [`NIP. ${nipKepalaKua}`] : []),
   ];
+
+  const tujuanHeaderLine = isRekomendasi
+    ? `Kepala KUA / PPN LN ${tujuanKuaManual || '........................................................'}`
+    : 'Kepala KUA Batealit / PPN LN';
+  const tujuanPlaceLine = isRekomendasi
+    ? `di ${tempatKuaManual || '........................................................'}`
+    : 'di Batealit, Jepara';
+
   return {
     properties: F4_PAGE_PROPERTIES,
     children: [
@@ -355,8 +392,8 @@ function buildModelN2Section(
         { after: 80 },
       ),
       p('Kepada Yth.'),
-      p('Kepala KUA Batealit'),
-      p('di Batealit, Jepara', { after: 100 }),
+      p(tujuanHeaderLine),
+      p(tujuanPlaceLine, { after: 100 }),
       p(
         'Dengan hormat, kami mengajukan permohonan kehendak nikah untuk atas nama:',
         { after: 60 },
@@ -400,7 +437,7 @@ function buildModelN2Section(
         '',
         '',
         '',
-        `( ${valOrDots(calonSuami.nama)} )`,
+        `( ${valOrDots(pemohonNama)} )`,
       ]),
       p('', { before: 160, after: 40 }),
       wideLabelKeyValueTable(
@@ -556,9 +593,16 @@ function buildModelN5Section(form: PendaftaranFormData): ISectionOptions {
   };
 }
 
-function buildSuratPernyataanStatusSection(form: PendaftaranFormData): ISectionOptions {
-  const { calonSuami, orangTuaSuami, akadNikah, profilDesa } = form;
-  const usia = calculateUsiaPadaTanggal(calonSuami.tanggalLahir, akadNikah.tanggalAkad);
+function buildSuratPernyataanStatusSection(
+  form: PendaftaranFormData,
+  rekomendasi?: RekomendasiNikahMeta,
+): ISectionOptions {
+  const { calonSuami, calonIstri, orangTuaSuami, orangTuaIstri, akadNikah, profilDesa } = form;
+  const isIstri = rekomendasi?.pemohonSide === 'istri';
+  const catin = isIstri ? calonIstri : calonSuami;
+  const ortu = isIstri ? orangTuaIstri : orangTuaSuami;
+  const defaultStatus = isIstri ? 'Perawan' : 'Jejaka';
+  const usia = calculateUsiaPadaTanggal(catin.tanggalLahir, akadNikah.tanggalAkad);
   const usiaTahun = usia.valid ? `${usia.years} TAHUN` : '...... TAHUN';
 
   return {
@@ -572,22 +616,22 @@ function buildSuratPernyataanStatusSection(form: PendaftaranFormData): ISectionO
       }),
       p('Yang bertanda tangan di bawah ini:', { after: 60 }),
       keyValueTable([
-        ['1.', 'Nama', valOrDots(calonSuami.nama)],
+        ['1.', 'Nama', valOrDots(catin.nama)],
         [
           '2.',
           'Tempat / Tgl. Lahir / Umur',
-          `${formatTtl(calonSuami.tempatLahir, calonSuami.tanggalLahir)} / ${usiaTahun}`,
+          `${formatTtl(catin.tempatLahir, catin.tanggalLahir)} / ${usiaTahun}`,
         ],
-        ['3.', 'Jenis Kelamin', calonSuami.jenisKelamin],
-        ['4.', 'Alamat', valOrDots(calonSuami.alamat.alamatLengkap)],
-        ['5.', 'Agama', valOrDots(calonSuami.agama)],
-        ['6.', 'Warga Negara', valOrDots(calonSuami.kewarganegaraan)],
-        ['7.', 'Pekerjaan', valOrDots(calonSuami.pekerjaan)],
-        ['8.', 'Nama Orang Tua — 1. Bapak', valOrDots(orangTuaSuami.ayah.nama)],
-        ['', 'Nama Orang Tua — 2. Ibu', valOrDots(orangTuaSuami.ibu.nama)],
+        ['3.', 'Jenis Kelamin', catin.jenisKelamin],
+        ['4.', 'Alamat', valOrDots(catin.alamat.alamatLengkap)],
+        ['5.', 'Agama', valOrDots(catin.agama)],
+        ['6.', 'Warga Negara', valOrDots(catin.kewarganegaraan)],
+        ['7.', 'Pekerjaan', valOrDots(catin.pekerjaan)],
+        ['8.', 'Nama Orang Tua — 1. Bapak', valOrDots(ortu.ayah.nama)],
+        ['', 'Nama Orang Tua — 2. Ibu', valOrDots(ortu.ibu.nama)],
       ]),
       p(
-        `Dengan ini menyatakan dengan sesungguhnya bahwa saya tidak dalam ikatan perkawinan/belum pernah menikah baik secara adat, hukum agama, maupun hukum negara, dan sampai saat ini benar-benar masih berstatus ${calonSuami.statusPerkawinan || 'Jejaka'}.`,
+        `Dengan ini menyatakan dengan sesungguhnya bahwa saya tidak dalam ikatan perkawinan/belum pernah menikah baik secara adat, hukum agama, maupun hukum negara, dan sampai saat ini benar-benar masih berstatus ${catin.statusPerkawinan || defaultStatus}.`,
         { before: 120, after: 80, align: AlignmentType.JUSTIFIED },
       ),
       p(
@@ -611,42 +655,100 @@ function buildSuratPernyataanStatusSection(form: PendaftaranFormData): ISectionO
           '[ Materai 10.000 ]',
           '',
           '',
-          `( ${valOrDots(calonSuami.nama)} )`,
+          `( ${valOrDots(catin.nama)} )`,
         ],
       ),
     ],
   };
 }
 
-function buildSuratKeteranganWaliSection(form: PendaftaranFormData): ISectionOptions {
+function buildSuratKeteranganWaliSection(
+  form: PendaftaranFormData,
+  logoBytes?: Uint8Array | null,
+): ISectionOptions {
   const { waliNikah, calonIstri, profilDesa } = form;
+  const kopTable = new Table({
+    width: { size: 100, type: WidthType.PERCENTAGE },
+    borders: {
+      ...NO_BORDERS,
+      bottom: { style: BorderStyle.DOUBLE, size: 18, color: '000000' },
+    },
+    rows: [
+      new TableRow({
+        children: [
+          new TableCell({
+            width: { size: 16, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: NO_BORDERS,
+            children: logoBytes
+              ? [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { after: 60 },
+                    children: [
+                      new ImageRun({
+                        type: 'png',
+                        data: logoBytes,
+                        transformation: {
+                          width: 60,
+                          height: 74,
+                        },
+                      }),
+                    ],
+                  }),
+                ]
+              : [p('', { after: 0 })],
+          }),
+          new TableCell({
+            width: { size: 74, type: WidthType.PERCENTAGE },
+            verticalAlign: VerticalAlign.CENTER,
+            borders: NO_BORDERS,
+            children: [
+              p('PEMERINTAH KABUPATEN JEPARA', {
+                align: AlignmentType.CENTER,
+                bold: true,
+                size: 26,
+                after: 0,
+              }),
+              p(`KECAMATAN ${profilDesa.kecamatan.toUpperCase()}`, {
+                align: AlignmentType.CENTER,
+                bold: true,
+                size: 25,
+                after: 0,
+              }),
+              p(`DESA ${profilDesa.namaDesa.toUpperCase()}`, {
+                align: AlignmentType.CENTER,
+                bold: true,
+                size: 28,
+                after: 0,
+              }),
+              p(profilDesa.alamatKantorDesa, {
+                align: AlignmentType.CENTER,
+                italics: true,
+                size: SIZE_10PT,
+                after: 80,
+              }),
+            ],
+          }),
+          new TableCell({
+            width: { size: 10, type: WidthType.PERCENTAGE },
+            borders: NO_BORDERS,
+            children: [p('', { after: 0 })],
+          }),
+        ],
+      }),
+    ],
+  });
+
   return {
     properties: F4_PAGE_PROPERTIES,
     children: [
-      p('PEMERINTAH KABUPATEN JEPARA', { align: AlignmentType.CENTER, bold: true, after: 0 }),
-      p(`KECAMATAN ${profilDesa.kecamatan.toUpperCase()}`, {
-        align: AlignmentType.CENTER,
-        bold: true,
-        after: 0,
-      }),
-      p(`DESA ${profilDesa.namaDesa.toUpperCase()}`, {
-        align: AlignmentType.CENTER,
-        bold: true,
-        after: 0,
-      }),
-      p(profilDesa.alamatKantorDesa, {
-        align: AlignmentType.CENTER,
-        size: SIZE_10PT,
-        after: 60,
-      }),
-      p('________________________________________________________________________', {
-        align: AlignmentType.CENTER,
-        after: 80,
-      }),
+      kopTable,
       p('SURAT KETERANGAN WALI', {
         align: AlignmentType.CENTER,
         bold: true,
         underline: true,
+        before: 140,
         after: 20,
       }),
       p(`Nomor : ${valOrDots(profilDesa.nomorSuratWali)}`, {
@@ -919,8 +1021,12 @@ export async function exportSelectedDocumentsToWord(
   form: PendaftaranFormData,
   selectedKeys: DocTemplateKey[],
   kuaProfile?: KuaProfile,
+  rekomendasi?: RekomendasiNikahMeta,
 ): Promise<void> {
   if (selectedKeys.length === 0) return;
+
+  const needsJeparaLogo = selectedKeys.includes('keterangan_wali');
+  const jeparaLogoBytes = needsJeparaLogo ? await fetchJeparaLogoBytes() : null;
 
   const sections: ISectionOptions[] = [];
 
@@ -947,7 +1053,7 @@ export async function exportSelectedDocumentsToWord(
         );
         break;
       case 'n2':
-        sections.push(buildModelN2Section(form, kuaProfile));
+        sections.push(buildModelN2Section(form, kuaProfile, rekomendasi));
         break;
       case 'n4':
         sections.push(buildModelN4Section(form));
@@ -956,10 +1062,10 @@ export async function exportSelectedDocumentsToWord(
         sections.push(buildModelN5Section(form));
         break;
       case 'pernyataan_status':
-        sections.push(buildSuratPernyataanStatusSection(form));
+        sections.push(buildSuratPernyataanStatusSection(form, rekomendasi));
         break;
       case 'keterangan_wali':
-        sections.push(buildSuratKeteranganWaliSection(form));
+        sections.push(buildSuratKeteranganWaliSection(form, jeparaLogoBytes));
         break;
       case 'sptjm':
         sections.push(buildSptjmSection(form));
@@ -973,9 +1079,10 @@ export async function exportSelectedDocumentsToWord(
     }
   }
 
+  const isRekomendasi = rekomendasi?.mode === 'rekomendasi_nikah';
   const doc = new Document({
     creator: 'KUA Batealit',
-    title: `Berkas Nikah ${form.calonSuami.nama || 'Catin'} & ${form.calonIstri.nama || 'Catin'}`,
+    title: `${isRekomendasi ? 'Berkas Rekomendasi Nikah' : 'Berkas Nikah'} ${form.calonSuami.nama || 'Catin'} & ${form.calonIstri.nama || 'Catin'}`,
     sections,
   });
 
@@ -983,5 +1090,8 @@ export async function exportSelectedDocumentsToWord(
   const safeName = `${form.calonSuami.nama || 'Suami'}_${form.calonIstri.nama || 'Istri'}`
     .replace(/[^a-zA-Z0-9]+/g, '_')
     .replace(/^_|_$/g, '');
-  saveAs(blob, `Berkas_Nikah_KUA_Batealit_${safeName}.docx`);
+  const prefix = isRekomendasi
+    ? 'Berkas_Rekomendasi_Nikah_KUA_Batealit'
+    : 'Berkas_Nikah_KUA_Batealit';
+  saveAs(blob, `${prefix}_${safeName}.docx`);
 }

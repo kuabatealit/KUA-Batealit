@@ -5,6 +5,7 @@ import type {
   KuaProfile,
   OrangTuaPair,
   PendaftaranFormData,
+  RekomendasiNikahMeta,
 } from '../../types/kua';
 import {
   formatHariTanggalIndonesia,
@@ -13,7 +14,8 @@ import {
 } from '../../utils/formatters';
 import { calculateUsiaPadaTanggal } from '../../utils/calculators';
 
-const JEPARA_EMBLEM_SRC = '/src/assets/images/emblem_jepara_kop_1796097253938.jpg';
+export const JEPARA_EMBLEM_SRC =
+  '/assets/aistudio/GKL10_Logo_Kabupaten_Jepara_-_Koleksilogo.com_44836cd8.png';
 
 function val(input: string | undefined): string {
   return input && input.trim()
@@ -186,13 +188,23 @@ function ModelN1View({
 function ModelN2View({
   form,
   kuaProfile,
+  rekomendasi,
 }: {
   form: PendaftaranFormData;
   kuaProfile?: KuaProfile;
+  rekomendasi?: RekomendasiNikahMeta;
 }) {
   const { calonSuami, calonIstri, akadNikah, profilDesa } = form;
-  const namaKepalaKua = kuaProfile?.namaKepalaKua?.trim() || '';
-  const nipKepalaKua = kuaProfile?.nipKepalaKua?.trim() || '';
+  const isRekomendasi = rekomendasi?.mode === 'rekomendasi_nikah';
+  const tujuanKuaManual = rekomendasi?.tujuanKua?.trim() || '';
+  const tempatKuaManual = rekomendasi?.tempatKuaTujuan?.trim() || '';
+  const pemohonNama =
+    isRekomendasi && rekomendasi?.pemohonSide === 'istri'
+      ? calonIstri.nama
+      : calonSuami.nama;
+  const namaKepalaKua = !isRekomendasi ? kuaProfile?.namaKepalaKua?.trim() || '' : '';
+  const nipKepalaKua = !isRekomendasi ? kuaProfile?.nipKepalaKua?.trim() || '' : '';
+
   return (
     <div className="f4-paper f4-print-page">
       <div className="header-meta" style={{ fontSize: '9.5pt', lineHeight: 1.25, textAlign: 'right' }}>
@@ -221,8 +233,22 @@ function ModelN2View({
 
       <div style={{ marginBottom: '12pt' }}>
         <div>Kepada Yth.</div>
-        <div>Kepala KUA Batealit / PPN LN</div>
-        <div>di Batealit, Jepara</div>
+        {isRekomendasi ? (
+          <>
+            <div>
+              Kepala KUA / PPN LN{' '}
+              {tujuanKuaManual || '........................................................'}
+            </div>
+            <div>
+              di {tempatKuaManual || '........................................................'}
+            </div>
+          </>
+        ) : (
+          <>
+            <div>Kepala KUA Batealit / PPN LN</div>
+            <div>di Batealit, Jepara</div>
+          </>
+        )}
       </div>
 
       <p style={{ margin: '0 0 8pt 0', textAlign: 'justify' }}>
@@ -273,7 +299,11 @@ function ModelN2View({
             <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>Diterima tanggal : .............................</div>
               <div>Yang menerima,</div>
-              <div>Kepala KUA / PPN LN</div>
+              <div>
+                {isRekomendasi
+                  ? `Kepala KUA / PPN LN ${tujuanKuaManual || '........................'}`
+                  : 'Kepala KUA / PPN LN'}
+              </div>
               <div style={{ height: '52pt' }} />
               {namaKepalaKua ? (
                 <>
@@ -296,7 +326,7 @@ function ModelN2View({
               <div>&nbsp;</div>
               <div style={{ height: '52pt' }} />
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
-                {val(calonSuami.nama)}
+                {val(pemohonNama)}
               </div>
             </td>
           </tr>
@@ -521,10 +551,20 @@ function ModelN5View({ form }: { form: PendaftaranFormData }) {
   );
 }
 
-function SuratPernyataanStatusView({ form }: { form: PendaftaranFormData }) {
-  const { calonSuami, orangTuaSuami, akadNikah, profilDesa } = form;
-  const usia = calculateUsiaPadaTanggal(calonSuami.tanggalLahir, akadNikah.tanggalAkad);
+function SuratPernyataanStatusView({
+  form,
+  rekomendasi,
+}: {
+  form: PendaftaranFormData;
+  rekomendasi?: RekomendasiNikahMeta;
+}) {
+  const { calonSuami, calonIstri, orangTuaSuami, orangTuaIstri, akadNikah, profilDesa } = form;
+  const isIstri = rekomendasi?.pemohonSide === 'istri';
+  const catin = isIstri ? calonIstri : calonSuami;
+  const ortu = isIstri ? orangTuaIstri : orangTuaSuami;
+  const usia = calculateUsiaPadaTanggal(catin.tanggalLahir, akadNikah.tanggalAkad);
   const usiaTahun = usia.valid ? `${usia.years} TAHUN` : '...... TAHUN';
+  const defaultStatus = isIstri ? 'Perawan' : 'Jejaka';
 
   return (
     <div className="f4-paper f4-print-page">
@@ -538,26 +578,26 @@ function SuratPernyataanStatusView({ form }: { form: PendaftaranFormData }) {
 
       <FieldRows
         rows={[
-          ['1.', 'Nama', val(calonSuami.nama)],
+          ['1.', 'Nama', val(catin.nama)],
           [
             '2.',
             'Tempat/Tgl. Lahir / Umur',
-            `${formatTtl(calonSuami.tempatLahir, calonSuami.tanggalLahir)} / ${usiaTahun}`,
+            `${formatTtl(catin.tempatLahir, catin.tanggalLahir)} / ${usiaTahun}`,
           ],
-          ['3.', 'Jenis Kelamin', calonSuami.jenisKelamin],
-          ['4.', 'Alamat', val(calonSuami.alamat.alamatLengkap)],
-          ['5.', 'Agama', val(calonSuami.agama)],
-          ['6.', 'Warga Negara', val(calonSuami.kewarganegaraan)],
-          ['7.', 'Pekerjaan', val(calonSuami.pekerjaan)],
-          ['8.', 'Nama Orang Tua : 1. Bapak', val(orangTuaSuami.ayah.nama)],
-          ['', 'Nama Orang Tua : 2. Ibu', val(orangTuaSuami.ibu.nama)],
+          ['3.', 'Jenis Kelamin', catin.jenisKelamin],
+          ['4.', 'Alamat', val(catin.alamat.alamatLengkap)],
+          ['5.', 'Agama', val(catin.agama)],
+          ['6.', 'Warga Negara', val(catin.kewarganegaraan)],
+          ['7.', 'Pekerjaan', val(catin.pekerjaan)],
+          ['8.', 'Nama Orang Tua : 1. Bapak', val(ortu.ayah.nama)],
+          ['', 'Nama Orang Tua : 2. Ibu', val(ortu.ibu.nama)],
         ]}
       />
 
       <p style={{ margin: '14pt 0 10pt 0', textAlign: 'justify', lineHeight: 1.55 }}>
         Dengan ini menyatakan dengan sesungguhnya bahwa saya tidak dalam ikatan perkawinan /
         belum pernah menikah secara adat, hukum agama, maupun hukum negara, dan benar-benar
-        masih berstatus <strong>{calonSuami.statusPerkawinan || 'Jejaka'}</strong>.
+        masih berstatus <strong>{catin.statusPerkawinan || defaultStatus}</strong>.
       </p>
 
       <p style={{ margin: '0 0 22pt 0', textAlign: 'justify', lineHeight: 1.55 }}>
@@ -602,7 +642,7 @@ function SuratPernyataanStatusView({ form }: { form: PendaftaranFormData }) {
               </div>
               <div style={{ height: '14pt' }} />
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
-                {val(calonSuami.nama)}
+                {val(catin.nama)}
               </div>
             </td>
           </tr>
@@ -617,31 +657,52 @@ function SuratKeteranganWaliView({ form }: { form: PendaftaranFormData }) {
   return (
     <div className="f4-paper f4-print-page">
       {/* Kop Surat Resmi Pemerintah Kabupaten Jepara dengan Logo di Kiri */}
-      <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
         <tbody>
           <tr>
-            <td style={{ width: '62pt', verticalAlign: 'middle', textAlign: 'center' }}>
+            <td
+              style={{
+                width: '66pt',
+                verticalAlign: 'middle',
+                textAlign: 'center',
+                padding: '0 4pt 2pt 0',
+              }}
+            >
               <img
                 src={JEPARA_EMBLEM_SRC}
                 alt="Lambang Kabupaten Jepara"
                 referrerPolicy="no-referrer"
-                style={{ width: '54pt', height: '54pt', objectFit: 'contain' }}
+                style={{
+                  width: '50pt',
+                  height: '62pt',
+                  objectFit: 'contain',
+                  display: 'block',
+                  margin: '0 auto',
+                }}
               />
             </td>
-            <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
+            <td
+              style={{
+                textAlign: 'center',
+                verticalAlign: 'middle',
+                padding: '0 2pt 2pt 2pt',
+                lineHeight: 1.24,
+              }}
+            >
               <div style={{ fontWeight: 700, fontSize: '13pt', letterSpacing: '0.4pt' }}>
                 PEMERINTAH KABUPATEN JEPARA
               </div>
-              <div style={{ fontWeight: 700, fontSize: '12.5pt' }}>
+              <div style={{ fontWeight: 700, fontSize: '12.5pt', letterSpacing: '0.3pt' }}>
                 KECAMATAN {profilDesa.kecamatan.toUpperCase()}
               </div>
-              <div style={{ fontWeight: 700, fontSize: '13.5pt' }}>
+              <div style={{ fontWeight: 700, fontSize: '14pt', letterSpacing: '0.5pt' }}>
                 DESA {profilDesa.namaDesa.toUpperCase()}
               </div>
-              <div style={{ fontSize: '9.5pt', fontStyle: 'italic' }}>
+              <div style={{ fontSize: '9.5pt', fontStyle: 'italic', marginTop: '2pt' }}>
                 {profilDesa.alamatKantorDesa}
               </div>
             </td>
+            <td style={{ width: '48pt', padding: 0 }} aria-hidden="true" />
           </tr>
         </tbody>
       </table>
@@ -651,8 +712,8 @@ function SuratKeteranganWaliView({ form }: { form: PendaftaranFormData }) {
           borderTop: '2.5pt solid #000',
           borderBottom: '0.75pt solid #000',
           height: '4pt',
-          marginTop: '4pt',
-          marginBottom: '10pt',
+          marginTop: '5pt',
+          marginBottom: '12pt',
         }}
       />
 
@@ -1064,10 +1125,12 @@ export function DocumentTemplateRenderer({
   templateKey,
   form,
   kuaProfile,
+  rekomendasi,
 }: {
   templateKey: DocTemplateKey;
   form: PendaftaranFormData;
   kuaProfile?: KuaProfile;
+  rekomendasi?: RekomendasiNikahMeta;
 }) {
   switch (templateKey) {
     case 'n1_suami':
@@ -1089,13 +1152,13 @@ export function DocumentTemplateRenderer({
         />
       );
     case 'n2':
-      return <ModelN2View form={form} kuaProfile={kuaProfile} />;
+      return <ModelN2View form={form} kuaProfile={kuaProfile} rekomendasi={rekomendasi} />;
     case 'n4':
       return <ModelN4View form={form} />;
     case 'n5':
       return <ModelN5View form={form} />;
     case 'pernyataan_status':
-      return <SuratPernyataanStatusView form={form} />;
+      return <SuratPernyataanStatusView form={form} rekomendasi={rekomendasi} />;
     case 'keterangan_wali':
       return <SuratKeteranganWaliView form={form} />;
     case 'sptjm':

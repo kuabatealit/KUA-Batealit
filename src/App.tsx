@@ -8,6 +8,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { CalculatorPage } from './pages/CalculatorPage';
 import { LoginPage } from './pages/LoginPage';
 import { DaftarNikahPage } from './pages/DaftarNikahPage';
+import { RekomendasiNikahPage } from './pages/RekomendasiNikahPage';
 import { RiwayatPage } from './pages/RiwayatPage';
 import { ProfilDesaPage } from './pages/ProfilDesaPage';
 import { AdminJadwalPage } from './pages/AdminJadwalPage';
@@ -35,6 +36,14 @@ export default function App() {
                 element={
                   <AuthGuard>
                     <DaftarNikahPage />
+                  </AuthGuard>
+                }
+              />
+              <Route
+                path="/rekomendasi-nikah"
+                element={
+                  <AuthGuard>
+                    <RekomendasiNikahPage />
                   </AuthGuard>
                 }
               />
