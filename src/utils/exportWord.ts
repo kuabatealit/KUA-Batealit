@@ -662,12 +662,11 @@ function buildSuratPernyataanStatusSection(
   };
 }
 
-function buildSuratKeteranganWaliSection(
-  form: PendaftaranFormData,
+function buildJeparaKopTable(
+  profilDesa: PendaftaranFormData['profilDesa'],
   logoBytes?: Uint8Array | null,
-): ISectionOptions {
-  const { waliNikah, calonIstri, profilDesa } = form;
-  const kopTable = new Table({
+): Table {
+  return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     borders: {
       ...NO_BORDERS,
@@ -739,6 +738,14 @@ function buildSuratKeteranganWaliSection(
       }),
     ],
   });
+}
+
+function buildSuratKeteranganWaliSection(
+  form: PendaftaranFormData,
+  logoBytes?: Uint8Array | null,
+): ISectionOptions {
+  const { waliNikah, calonIstri, profilDesa } = form;
+  const kopTable = buildJeparaKopTable(profilDesa, logoBytes);
 
   return {
     properties: F4_PAGE_PROPERTIES,
@@ -1017,6 +1024,156 @@ function buildPernyataanBedaDataSection(form: PendaftaranFormData): ISectionOpti
   };
 }
 
+function buildSuratKeteranganWaliHakimSection(
+  form: PendaftaranFormData,
+  logoBytes?: Uint8Array | null,
+): ISectionOptions {
+  const { waliNikah, calonSuami, calonIstri, orangTuaIstri, profilDesa } = form;
+  const kopTable = buildJeparaKopTable(profilDesa, logoBytes);
+  const sebab =
+    waliNikah.sebabWaliHakim?.trim() ||
+    'tidak mempunyai wali nasab yang memenuhi syarat sebagai wali nikah';
+  const keteranganTambahan = waliNikah.keteranganWaliHakim?.trim();
+
+  return {
+    properties: F4_PAGE_PROPERTIES,
+    children: [
+      kopTable,
+      p('SURAT KETERANGAN WALI HAKIM', {
+        align: AlignmentType.CENTER,
+        bold: true,
+        underline: true,
+        before: 140,
+        after: 20,
+      }),
+      p(`Nomor : ${valOrDots(waliNikah.nomorSuratWaliHakim || profilDesa.nomorSuratWali)}`, {
+        align: AlignmentType.CENTER,
+        after: 100,
+      }),
+      p(
+        `Yang bertanda tangan di bawah ini Petinggi / Kepala Desa ${profilDesa.namaDesa}, Kecamatan ${profilDesa.kecamatan}, Kabupaten ${profilDesa.kabupaten}, menerangkan dengan sebenarnya bahwa:`,
+        { after: 60, align: AlignmentType.JUSTIFIED },
+      ),
+      keyValueTable([
+        ['1.', 'Nama lengkap', valOrDots(calonIstri.nama)],
+        ['2.', 'Binti', valOrDots(calonIstri.binBinti || orangTuaIstri.ayah.nama)],
+        ['3.', 'NIK', valOrDots(calonIstri.nik)],
+        ['4.', 'Tempat dan tanggal lahir', formatTtl(calonIstri.tempatLahir, calonIstri.tanggalLahir)],
+        ['5.', 'Kewarganegaraan', valOrDots(calonIstri.kewarganegaraan)],
+        ['6.', 'Agama', valOrDots(calonIstri.agama)],
+        ['7.', 'Pekerjaan', valOrDots(calonIstri.pekerjaan)],
+        ['8.', 'Alamat', valOrDots(calonIstri.alamat.alamatLengkap)],
+      ]),
+      p(
+        `Adalah benar warga kami yang bermaksud melangsungkan pernikahan dengan seorang laki-laki bernama ${valOrDots(calonSuami.nama)} bin ${valOrDots(calonSuami.binBinti)} (NIK: ${valOrDots(calonSuami.nik)}), alamat ${valOrDots(calonSuami.alamat.alamatLengkap)}.`,
+        { before: 80, after: 60, align: AlignmentType.JUSTIFIED },
+      ),
+      p(
+        `Berdasarkan keterangan pihak keluarga dan penelitian data kependudukan desa, wali nikah bagi calon mempelai wanita tersebut adalah Wali Hakim (Kepala KUA Batealit) dikarenakan ${sebab}${keteranganTambahan ? ` (${keteranganTambahan})` : ''}, sesuai ketentuan Peraturan Menteri Agama tentang Pencatatan Pernikahan.`,
+        { after: 60, align: AlignmentType.JUSTIFIED },
+      ),
+      p(
+        'Demikian Surat Keterangan Wali Hakim ini dibuat dengan sebenar-benarnya agar dapat dipergunakan sebagai kelengkapan administrasi nikah di KUA Batealit.',
+        { after: 120, align: AlignmentType.JUSTIFIED },
+      ),
+      twoColSignatureTable(
+        ['', '', '', '', ''],
+        [
+          `${profilDesa.namaDesa}, ${formatTanggalIndonesia(profilDesa.tanggalSurat)}`,
+          `Petinggi / Kepala Desa ${profilDesa.namaDesa}`,
+          '',
+          '',
+          `( ${valOrDots(profilDesa.namaPetinggi)} )`,
+        ],
+      ),
+    ],
+  };
+}
+
+function buildSuratPermohonanWaliHakimSection(
+  form: PendaftaranFormData,
+  kuaProfile?: KuaProfile,
+): ISectionOptions {
+  const { waliNikah, calonSuami, calonIstri, orangTuaIstri, akadNikah, profilDesa } = form;
+  const sebab =
+    waliNikah.sebabWaliHakim?.trim() ||
+    'tidak terdapat wali nasab yang memenuhi syarat sebagai wali nikah';
+  const keteranganTambahan = waliNikah.keteranganWaliHakim?.trim();
+  const namaKepalaKua = kuaProfile?.namaKepalaKua?.trim();
+
+  return {
+    properties: F4_PAGE_PROPERTIES,
+    children: [
+      p('SURAT PERMOHONAN MENJADI WALI HAKIM', {
+        align: AlignmentType.CENTER,
+        bold: true,
+        underline: true,
+        after: 100,
+      }),
+      p(`${profilDesa.namaDesa}, ${formatTanggalIndonesia(profilDesa.tanggalSurat)}`, {
+        align: AlignmentType.RIGHT,
+        after: 60,
+      }),
+      p('Perihal : Permohonan Menjadi Wali Hakim', { bold: true, after: 40 }),
+      p('Kepada Yth.', { after: 0 }),
+      p(`Kepala KUA Batealit${namaKepalaKua ? ` (${namaKepalaKua})` : ''}`, {
+        bold: true,
+        after: 0,
+      }),
+      p('di Batealit, Jepara', { after: 100 }),
+      p("Assalamu'alaikum Wr. Wb.", { italics: true, after: 40 }),
+      p('Dengan hormat, saya yang bertanda tangan di bawah ini (Calon Mempelai Wanita):', {
+        after: 40,
+      }),
+      keyValueTable([
+        ['1.', 'Nama lengkap', valOrDots(calonIstri.nama)],
+        ['2.', 'Binti', valOrDots(calonIstri.binBinti || orangTuaIstri.ayah.nama)],
+        ['3.', 'NIK', valOrDots(calonIstri.nik)],
+        ['4.', 'Tempat dan tanggal lahir', formatTtl(calonIstri.tempatLahir, calonIstri.tanggalLahir)],
+        ['5.', 'Kewarganegaraan', valOrDots(calonIstri.kewarganegaraan)],
+        ['6.', 'Agama', valOrDots(calonIstri.agama)],
+        ['7.', 'Pekerjaan', valOrDots(calonIstri.pekerjaan)],
+        ['8.', 'Alamat', valOrDots(calonIstri.alamat.alamatLengkap)],
+      ]),
+      p(
+        'Dengan ini memohon dengan hormat kepada Bapak Kepala KUA Batealit agar berkenan bertindak menjadi Wali Hakim dalam akad nikah saya dengan calon mempelai pria:',
+        { before: 80, after: 40, align: AlignmentType.JUSTIFIED },
+      ),
+      keyValueTable([
+        ['1.', 'Nama lengkap', valOrDots(calonSuami.nama)],
+        ['2.', 'Bin', valOrDots(calonSuami.binBinti)],
+        ['3.', 'NIK', valOrDots(calonSuami.nik)],
+        ['4.', 'Alamat', valOrDots(calonSuami.alamat.alamatLengkap)],
+      ]),
+      p(
+        `Akad nikah direncanakan pada hari ${formatHariTanggalIndonesia(akadNikah.tanggalAkad)} pukul ${akadNikah.jamAkad} WIB bertempat di ${valOrDots(akadNikah.alamatAkad)}. Permohonan ini saya ajukan karena ${sebab}${keteranganTambahan ? ` (${keteranganTambahan})` : ''}.`,
+        { before: 80, after: 60, align: AlignmentType.JUSTIFIED },
+      ),
+      p(
+        'Demikian surat permohonan ini saya buat dengan sebenar-benarnya. Atas perkenan Bapak Kepala KUA Batealit, saya haturkan terima kasih.',
+        { after: 40, align: AlignmentType.JUSTIFIED },
+      ),
+      p("Wassalamu'alaikum Wr. Wb.", { italics: true, after: 100 }),
+      twoColSignatureTable(
+        [
+          'Mengetahui,',
+          `Petinggi / Kepala Desa ${profilDesa.namaDesa}`,
+          '',
+          '',
+          `( ${valOrDots(profilDesa.namaPetinggi)} )`,
+        ],
+        [
+          'Hormat saya / Pemohon,',
+          '',
+          '[ Materai 10.000 ]',
+          '',
+          `( ${valOrDots(calonIstri.nama)} )`,
+        ],
+      ),
+    ],
+  };
+}
+
 export async function exportSelectedDocumentsToWord(
   form: PendaftaranFormData,
   selectedKeys: DocTemplateKey[],
@@ -1025,7 +1182,9 @@ export async function exportSelectedDocumentsToWord(
 ): Promise<void> {
   if (selectedKeys.length === 0) return;
 
-  const needsJeparaLogo = selectedKeys.includes('keterangan_wali');
+  const needsJeparaLogo =
+    selectedKeys.includes('keterangan_wali') ||
+    selectedKeys.includes('keterangan_wali_hakim');
   const jeparaLogoBytes = needsJeparaLogo ? await fetchJeparaLogoBytes() : null;
 
   const sections: ISectionOptions[] = [];
@@ -1075,6 +1234,12 @@ export async function exportSelectedDocumentsToWord(
         break;
       case 'beda_data':
         sections.push(buildPernyataanBedaDataSection(form));
+        break;
+      case 'keterangan_wali_hakim':
+        sections.push(buildSuratKeteranganWaliHakimSection(form, jeparaLogoBytes));
+        break;
+      case 'permohonan_wali_hakim':
+        sections.push(buildSuratPermohonanWaliHakimSection(form, kuaProfile));
         break;
     }
   }

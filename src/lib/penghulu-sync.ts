@@ -1,6 +1,10 @@
 import { deleteDoc, doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
-import { jadwalIdToPenghuluDocId, toTitleCase } from '../utils/formatters';
+import {
+  buildMasterPenghuluDocId,
+  jadwalIdToPenghuluDocId,
+  toTitleCase,
+} from '../utils/formatters';
 
 /**
  * Mirrors an Admin KUA Penghulu assignment into `desa_profiles/penghulu_<id>`.
@@ -39,4 +43,32 @@ export async function deletePenghuluAssignment(jadwalId: string): Promise<void> 
   if (!jadwalId) return;
   const docId = jadwalIdToPenghuluDocId(jadwalId);
   await deleteDoc(doc(db, 'desa_profiles', docId)).catch(() => {});
+}
+
+/**
+ * Adds a Penghulu name into the Admin KUA master roster (`desa_profiles/master_penghulu_*`).
+ */
+export async function addPenghuluToRoster(params: {
+  nama: string;
+  uid: string;
+}): Promise<string> {
+  const cleanNama = params.nama.trim().slice(0, 120);
+  if (!cleanNama || !params.uid) {
+    throw new Error('Nama penghulu wajib diisi.');
+  }
+  const docId = buildMasterPenghuluDocId(cleanNama);
+  await setDoc(doc(db, 'desa_profiles', docId), {
+    desaId: docId,
+    namaDesa: 'Daftar Penghulu',
+    namaPetinggi: cleanNama,
+    alamatKantorDesa: 'Penghulu KUA Batealit',
+    updatedBy: params.uid,
+    updatedAt: serverTimestamp(),
+  });
+  return docId;
+}
+
+export async function removePenghuluFromRoster(docId: string): Promise<void> {
+  if (!docId) return;
+  await deleteDoc(doc(db, 'desa_profiles', docId));
 }

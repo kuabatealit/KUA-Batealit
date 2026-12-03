@@ -338,3 +338,59 @@ export function sanitizeAkadForRole<T extends { namaPenghulu?: string }>(
   };
 }
 
+export const MASTER_PENGHULU_DOC_PREFIX = 'master_penghulu_';
+
+/**
+ * Generates a deterministic, rules-safe Firestore ID inside `desa_profiles`
+ * (`^[a-z0-9_-]+$`, length <= 60) for storing an Admin KUA Penghulu roster entry.
+ */
+export function buildMasterPenghuluDocId(
+  nama: string,
+  uniqueSuffix = Date.now().toString(36),
+): string {
+  const slug = nama
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 30);
+  const suffix = uniqueSuffix
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .slice(-8);
+  const body = `${slug || 'penghulu'}_${suffix || '1'}`;
+  const maxBody = 60 - MASTER_PENGHULU_DOC_PREFIX.length;
+  return `${MASTER_PENGHULU_DOC_PREFIX}${body.slice(0, maxBody)}`;
+}
+
+/**
+ * Combines Admin KUA's Penghulu roster with an optional existing assigned value
+ * so previously saved schedules remain selectable without losing data.
+ */
+export function mergePenghuluOptions(
+  rosterNames: string[],
+  currentValue?: string,
+): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const raw of rosterNames) {
+    const clean = raw.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      result.push(clean);
+    }
+  }
+
+  const currentClean = (currentValue || '').trim();
+  if (currentClean && !seen.has(currentClean.toLowerCase())) {
+    result.unshift(currentClean);
+  }
+
+  return result;
+}
+
+

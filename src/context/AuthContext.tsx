@@ -38,12 +38,14 @@ import type {
   DesaProfile,
   JadwalPublik,
   KuaProfile,
+  PenghuluRosterEntry,
   UserProfile,
 } from '../types/kua';
 import {
   decodeKuaAlamatAndNip,
   emailToRegistryId,
   KUA_PROFILE_DESA_DOC_ID,
+  MASTER_PENGHULU_DOC_PREFIX,
   PENGHULU_DESA_DOC_PREFIX,
   toTitleCase,
 } from '../utils/formatters';
@@ -58,6 +60,7 @@ interface AuthContextValue {
   jadwalLoading: boolean;
   desaProfiles: Record<string, DesaProfile>;
   kuaProfile: KuaProfile;
+  penghuluRoster: PenghuluRosterEntry[];
   loginWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (nama: string, email: string, password: string) => Promise<{ needsVerification: boolean }>;
@@ -92,6 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
   const [kuaProfile, setKuaProfile] = useState<KuaProfile>(DEFAULT_KUA_PROFILE);
   const [penghuluMap, setPenghuluMap] = useState<Record<string, string>>({});
+  const [penghuluRoster, setPenghuluRoster] = useState<PenghuluRosterEntry[]>([]);
 
   // Subscribe to public wedding schedules (real-time, publicly readable, zero PII)
   useEffect(() => {
@@ -126,11 +130,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       collection(db, path),
       (snapshot) => {
         const nextPenghuluMap: Record<string, string> = {};
+        const nextRoster: PenghuluRosterEntry[] = [];
         let nextKuaProfile: KuaProfile | null = null;
         const villageDocs: { id: string; data: DesaProfile }[] = [];
 
         for (const d of snapshot.docs) {
           const data = d.data() as DesaProfile;
+          if (d.id.startsWith(MASTER_PENGHULU_DOC_PREFIX)) {
+            const nama = (data.namaPetinggi || '').trim();
+            if (nama) {
+              nextRoster.push({ id: d.id, nama });
+            }
+            continue;
+          }
           if (d.id.startsWith(PENGHULU_DESA_DOC_PREFIX)) {
             const targetJadwalId = (data.alamatKantorDesa || '').trim();
             const penghuluName = (data.namaPetinggi || '').trim();
@@ -154,6 +166,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           villageDocs.push({ id: d.id, data });
         }
 
+        nextRoster.sort((a, b) => a.nama.localeCompare(b.nama, 'id'));
+        setPenghuluRoster(nextRoster);
         setPenghuluMap(nextPenghuluMap);
         if (villageDocs.length > 0) {
           setDesaProfiles((prev) => {
@@ -396,6 +410,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     jadwalLoading,
     desaProfiles,
     kuaProfile,
+    penghuluRoster,
     loginWithGoogle,
     loginWithEmail,
     registerWithEmail,

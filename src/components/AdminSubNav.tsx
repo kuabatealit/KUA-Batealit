@@ -6,7 +6,7 @@ const ADMIN_TABS = [
   { to: '/admin/jadwal', label: 'Input Jadwal Manual', icon: CalendarPlus },
   { to: '/admin/pendaftaran', label: 'Verifikasi & Arsip KUA', icon: FileCheck2 },
   { to: '/admin/desa', label: 'Kelola Akun Admin Desa', icon: Users },
-  { to: '/admin/profil', label: 'Profil KUA & Petinggi', icon: UserCog },
+  { to: '/admin/profil', label: 'Profil KUA, Penghulu & Petinggi', icon: UserCog },
 ];
 
 export function AdminSubNav() {

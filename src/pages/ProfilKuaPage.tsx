@@ -1,9 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Building2, CheckCircle2, Save, ShieldCheck } from 'lucide-react';
+import {
+  Award,
+  Building2,
+  CheckCircle2,
+  Plus,
+  Save,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { useAuth } from '../context/AuthContext';
 import { db } from '../lib/firebase';
 import { handleFirestoreError, OperationType } from '../lib/firestore-errors';
+import {
+  addPenghuluToRoster,
+  removePenghuluFromRoster,
+} from '../lib/penghulu-sync';
 import { DESA_BATEALIT, getDefaultDesaProfile } from '../data/wilayah';
 import {
   encodeKuaAlamatAndNip,
@@ -18,13 +30,18 @@ interface DesaDraft {
 }
 
 export function ProfilKuaPage() {
-  const { firebaseUser, kuaProfile, desaProfiles } = useAuth();
+  const { firebaseUser, kuaProfile, desaProfiles, penghuluRoster } = useAuth();
 
   // KUA Head Profile state
   const [namaKepalaKua, setNamaKepalaKua] = useState(kuaProfile.namaKepalaKua || '');
   const [nipKepalaKua, setNipKepalaKua] = useState(kuaProfile.nipKepalaKua || '');
   const [alamatKantorKua, setAlamatKantorKua] = useState(kuaProfile.alamatKantorKua || '');
   const [savingKua, setSavingKua] = useState(false);
+
+  // Penghulu Roster state
+  const [newPenghuluNama, setNewPenghuluNama] = useState('');
+  const [savingPenghulu, setSavingPenghulu] = useState(false);
+  const [deletingPenghuluId, setDeletingPenghuluId] = useState<string | null>(null);
 
   // 11 Villages Petinggi state
   const [desaDrafts, setDesaDrafts] = useState<Record<string, DesaDraft>>({});
@@ -104,17 +121,58 @@ export function ProfilKuaPage() {
     }
   };
 
+  const handleAddPenghulu = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!firebaseUser) return;
+    const clean = newPenghuluNama.trim();
+    if (!clean) return;
+    const alreadyExists = penghuluRoster.some(
+      (p) => p.nama.toLowerCase() === clean.toLowerCase(),
+    );
+    if (alreadyExists) {
+      setFeedback(`Nama penghulu "${clean}" sudah ada di dalam daftar.`);
+      return;
+    }
+
+    setSavingPenghulu(true);
+    setFeedback('');
+    try {
+      await addPenghuluToRoster({ nama: clean, uid: firebaseUser.uid });
+      setNewPenghuluNama('');
+      setFeedback(
+        `Penghulu "${clean}" berhasil ditambahkan dan siap dipilih pada kolom Penghulu yang Menghadiri.`,
+      );
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'desa_profiles');
+    } finally {
+      setSavingPenghulu(false);
+    }
+  };
+
+  const handleDeletePenghulu = async (id: string, nama: string) => {
+    setDeletingPenghuluId(id);
+    setFeedback('');
+    try {
+      await removePenghuluFromRoster(id);
+      setFeedback(`Penghulu "${nama}" dihapus dari daftar pilihan.`);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `desa_profiles/${id}`);
+    } finally {
+      setDeletingPenghuluId(null);
+    }
+  };
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
       <div className="space-y-4">
         <div>
           <p className="text-xs font-semibold text-[#047857]">Panel Khusus Admin KUA</p>
           <h1 className="text-3xl font-bold text-slate-900 mt-1">
-            Profil Admin KUA &amp; Petinggi 11 Desa
+            Profil Admin KUA, Daftar Penghulu &amp; Petinggi 11 Desa
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            Atur Nama Kepala KUA beserta NIP untuk tanda tangan Model N2, serta perbarui Nama
-            Petinggi / Kepala Desa untuk seluruh 11 desa se-Kecamatan Batealit.
+            Atur Nama Kepala KUA &amp; NIP untuk Model N2, kelola daftar nama Penghulu untuk
+            pilihan jadwal akad, serta perbarui Nama Petinggi seluruh 11 desa se-Kecamatan Batealit.
           </p>
         </div>
         <AdminSubNav />
@@ -246,7 +304,98 @@ export function ProfilKuaPage() {
         </aside>
       </section>
 
-      {/* Section 2: Ubah Nama Petinggi 11 Desa */}
+      {/* Section 2: Daftar Nama Penghulu KUA Batealit */}
+      <section
+        id="daftar-penghulu"
+        className="bg-white border border-slate-200 rounded-2xl p-6 space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-amber-50 text-[#D97706] flex items-center justify-center shrink-0">
+              <Award className="w-5 h-5" />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                Daftar Nama Penghulu KUA Batealit
+              </h2>
+              <p className="text-xs text-slate-500">
+                Tambahkan nama Penghulu di sini agar langsung tersedia sebagai pilihan dropdown
+                pada kolom &ldquo;Penghulu yang Menghadiri&rdquo; di menu Jadwal &amp; Pendaftaran.
+              </p>
+            </div>
+          </div>
+          <span className="text-xs font-mono-tabular font-semibold text-[#047857] bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-lg self-start sm:self-center">
+            {penghuluRoster.length} Penghulu Terdaftar
+          </span>
+        </div>
+
+        <form
+          onSubmit={handleAddPenghulu}
+          className="flex flex-col sm:flex-row items-stretch sm:items-end gap-3"
+        >
+          <div className="flex-1">
+            <label
+              htmlFor="tambah-nama-penghulu"
+              className="block text-xs font-semibold text-slate-700 mb-1"
+            >
+              Nama Penghulu (Beserta Gelar)<span className="text-red-600">*</span>
+            </label>
+            <input
+              id="tambah-nama-penghulu"
+              type="text"
+              required
+              value={newPenghuluNama}
+              onChange={(e) => setNewPenghuluNama(e.target.value)}
+              placeholder="Contoh: H. Ahmad Sholihin, S.Ag."
+              className="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600/20 focus:border-[#047857]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={savingPenghulu}
+            className="inline-flex items-center justify-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-[#047857] hover:bg-emerald-800 rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap"
+          >
+            <Plus className="w-4 h-4" />
+            {savingPenghulu ? 'Menambahkan...' : 'Tambahkan Penghulu'}
+          </button>
+        </form>
+
+        {penghuluRoster.length === 0 ? (
+          <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-xl">
+            Belum ada nama penghulu dalam daftar. Gunakan kolom di atas untuk menambahkan nama
+            penghulu yang bertugas di KUA Batealit.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {penghuluRoster.map((item, idx) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70"
+              >
+                <div className="min-w-0">
+                  <p className="text-[11px] font-mono-tabular text-slate-400">
+                    Penghulu #{idx + 1}
+                  </p>
+                  <p className="text-sm font-semibold text-slate-900 truncate">
+                    {item.nama}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={deletingPenghuluId === item.id}
+                  onClick={() => handleDeletePenghulu(item.id, item.nama)}
+                  aria-label={`Hapus penghulu ${item.nama}`}
+                  className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg border border-slate-200 bg-white disabled:opacity-50 shrink-0"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Section 3: Ubah Nama Petinggi 11 Desa */}
       <section className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
         <div className="p-6 border-b border-slate-200 flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-emerald-50 text-[#047857] flex items-center justify-center shrink-0">

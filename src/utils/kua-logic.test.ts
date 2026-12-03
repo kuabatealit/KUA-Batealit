@@ -3,12 +3,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildMasterPenghuluDocId,
   composeAlamatLengkap,
   decodeKuaAlamatAndNip,
   emailToRegistryId,
   encodeKuaAlamatAndNip,
   formatPenghuluLabel,
   jadwalIdToPenghuluDocId,
+  MASTER_PENGHULU_DOC_PREFIX,
+  mergePenghuluOptions,
   sanitizeAkadForRole,
   sanitizeNik,
   sanitizePhone,
@@ -26,6 +29,7 @@ import {
 import { createInitialPendaftaranForm } from './formDefaults';
 import { buildIllustrativeSchedules } from '../lib/demo-seed';
 import { DocumentTemplateRenderer } from '../components/documents/DocumentTemplates';
+import { DOC_TEMPLATES } from '../types/kua';
 
 test('toTitleCase capitalizes each word while preserving standard Indonesian acronyms', () => {
   assert.equal(
@@ -332,6 +336,86 @@ test('Penghulu calendar label, fallback doc ID, demo seed, and Admin KUA-only RB
 
   const kuaAkad = sanitizeAkadForRole({ namaPenghulu: 'h. ahmad sholihin' }, 'admin_kua');
   assert.equal(kuaAkad.namaPenghulu, 'H. Ahmad Sholihin');
+});
+
+test('Master Penghulu roster doc ID & dropdown merge helpers preserve rules safety and existing values', () => {
+  const id = buildMasterPenghuluDocId('H. Ahmad Sholihin, S.Ag., M.H.', 'abc123');
+  assert.ok(id.startsWith(MASTER_PENGHULU_DOC_PREFIX));
+  assert.ok(id.length <= 60);
+  assert.match(id, /^[a-z0-9_-]+$/);
+
+  const merged = mergePenghuluOptions(
+    ['H. Ahmad Sholihin, S.Ag.', 'Drs. H. Abdul Aziz', 'h. ahmad sholihin, s.ag.'],
+    'H. Muhammad Yusuf, S.H.I.',
+  );
+  assert.deepEqual(merged, [
+    'H. Muhammad Yusuf, S.H.I.',
+    'H. Ahmad Sholihin, S.Ag.',
+    'Drs. H. Abdul Aziz',
+  ]);
+
+  const mergedExistingInRoster = mergePenghuluOptions(
+    ['H. Ahmad Sholihin, S.Ag.', 'Drs. H. Abdul Aziz'],
+    'H. Ahmad Sholihin, S.Ag.',
+  );
+  assert.deepEqual(mergedExistingInRoster, [
+    'H. Ahmad Sholihin, S.Ag.',
+    'Drs. H. Abdul Aziz',
+  ]);
+});
+
+test('Optional Wali Hakim templates render official Kabupaten Jepara kop and Kepala KUA petition', () => {
+  assert.ok(DOC_TEMPLATES.some((d) => d.key === 'keterangan_wali_hakim'));
+  assert.ok(DOC_TEMPLATES.some((d) => d.key === 'permohonan_wali_hakim'));
+
+  const form = createInitialPendaftaranForm();
+  form.calonSuami.nama = 'Muhammad Rizal';
+  form.calonSuami.binBinti = 'Sutrisno';
+  form.calonSuami.nik = '3320080101980001';
+  form.calonIstri.nama = 'Siti Aminah';
+  form.calonIstri.binBinti = 'Karsono';
+  form.calonIstri.nik = '3320080505990002';
+  form.profilDesa.namaDesa = 'Batealit';
+  form.profilDesa.namaPetinggi = 'H. Agus Salim';
+  form.waliNikah.waliHakimAktif = true;
+  form.waliNikah.nomorSuratWaliHakim = '474.2/099/2026';
+  form.waliNikah.sebabWaliHakim = 'tidak mempunyai wali nasab sama sekali';
+  form.waliNikah.keteranganWaliHakim = 'Sesuai Surat Pernyataan Saksi Keluarga';
+
+  const htmlKet = renderToStaticMarkup(
+    React.createElement(DocumentTemplateRenderer, {
+      templateKey: 'keterangan_wali_hakim',
+      form,
+    }),
+  );
+  assert.ok(
+    htmlKet.includes('/assets/aistudio/GKL10_Logo_Kabupaten_Jepara_-_Koleksilogo.com_44836cd8.png'),
+  );
+  assert.ok(htmlKet.includes('PEMERINTAH KABUPATEN JEPARA'));
+  assert.ok(htmlKet.includes('SURAT KETERANGAN WALI HAKIM'));
+  assert.ok(htmlKet.includes('474.2/099/2026'));
+  assert.ok(htmlKet.includes('tidak mempunyai wali nasab sama sekali'));
+  assert.ok(htmlKet.includes('Sesuai Surat Pernyataan Saksi Keluarga'));
+  assert.ok(htmlKet.includes('H. Agus Salim'));
+
+  const htmlPermohonan = renderToStaticMarkup(
+    React.createElement(DocumentTemplateRenderer, {
+      templateKey: 'permohonan_wali_hakim',
+      form,
+      kuaProfile: {
+        namaKepalaKua: 'H. Ahmad Sholihin, S.Ag., M.H.',
+        nipKepalaKua: '19750512 200003 1 002',
+        alamatKantorKua: 'Jl. Raya Batealit KM 8, Jepara',
+      },
+    }),
+  );
+  assert.ok(htmlPermohonan.includes('SURAT PERMOHONAN MENJADI WALI HAKIM'));
+  assert.ok(htmlPermohonan.includes('Permohonan Menjadi Wali Hakim'));
+  assert.ok(htmlPermohonan.includes('Kepala KUA Batealit'));
+  assert.ok(htmlPermohonan.includes('H. Ahmad Sholihin, S.Ag., M.H.'));
+  assert.ok(htmlPermohonan.includes('Hormat saya / Pemohon,'));
+  assert.ok(htmlPermohonan.includes('Materai'));
+  assert.ok(htmlPermohonan.includes('Siti Aminah'));
 });
 
 

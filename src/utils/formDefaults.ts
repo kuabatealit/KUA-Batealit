@@ -104,7 +104,10 @@ export function createInitialPendaftaranForm(
       samakanAlamatCatin: true,
       jenisWali: 'nasab',
       statusWali: 'Ayah Kandung',
-      sebabWaliHakim: '',
+      sebabWaliHakim: 'Tidak mempunyai wali nasab (Mafqud / Sebatang Kara)',
+      waliHakimAktif: false,
+      nomorSuratWaliHakim: `474.2 /       / ${today.getFullYear()}`,
+      keteranganWaliHakim: '',
     },
     akadNikah: {
       tanggalAkad: akadIso,

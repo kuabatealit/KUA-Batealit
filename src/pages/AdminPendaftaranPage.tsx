@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Award,
   CheckCircle2,
@@ -29,7 +29,7 @@ import type { PendaftaranNikahRecord, StatusVerifikasi } from '../types/kua';
 import {
   formatHariTanggalIndonesia,
   formatPenghuluLabel,
-  toTitleCase,
+  mergePenghuluOptions,
 } from '../utils/formatters';
 import { AdminSubNav } from '../components/AdminSubNav';
 
@@ -40,7 +40,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 export function AdminPendaftaranPage() {
-  const { firebaseUser, jadwalList } = useAuth();
+  const { firebaseUser, jadwalList, penghuluRoster } = useAuth();
   const navigate = useNavigate();
   const [records, setRecords] = useState<PendaftaranNikahRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,7 +96,7 @@ export function AdminPendaftaranPage() {
   const handleSavePenghulu = async (rec: PendaftaranNikahRecord) => {
     if (!firebaseUser) return;
     const rawVal = penghuluDraft[rec.id] ?? resolveCurrentPenghulu(rec);
-    const cleanPenghulu = toTitleCase(rawVal.trim());
+    const cleanPenghulu = rawVal.trim();
     setSavingPenghuluId(rec.id);
     setFeedback('');
 
@@ -360,21 +360,37 @@ export function AdminPendaftaranPage() {
                       className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 shrink-0"
                     >
                       <Award className="w-3.5 h-3.5 text-[#D97706]" />
-                      Tambahkan Penghulu:
+                      Penghulu yang Menghadiri:
                     </label>
-                    <input
+                    <select
                       id={`penghulu-${rec.id}`}
-                      type="text"
-                      placeholder="Contoh: H. Ahmad Sholihin, S.Ag."
                       value={draftVal}
                       onChange={(e) =>
                         setPenghuluDraft((prev) => ({
                           ...prev,
-                          [rec.id]: toTitleCase(e.target.value, true),
+                          [rec.id]: e.target.value,
                         }))
                       }
                       className="flex-1 px-3 py-1.5 text-xs border border-emerald-300 bg-emerald-50/30 rounded-lg"
-                    />
+                    >
+                      <option value="">— Pilih Penghulu dari Daftar —</option>
+                      {mergePenghuluOptions(
+                        penghuluRoster.map((p) => p.nama),
+                        draftVal,
+                      ).map((nama) => (
+                        <option key={nama} value={nama}>
+                          {nama}
+                        </option>
+                      ))}
+                    </select>
+                    {penghuluRoster.length === 0 && (
+                      <Link
+                        to="/admin/profil#daftar-penghulu"
+                        className="text-[11px] font-semibold text-[#047857] hover:underline shrink-0"
+                      >
+                        + Isi Daftar Penghulu
+                      </Link>
+                    )}
                     <button
                       type="button"
                       disabled={savingPenghuluId === rec.id}

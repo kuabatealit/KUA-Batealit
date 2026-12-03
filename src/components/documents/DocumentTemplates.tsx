@@ -5,6 +5,7 @@ import type {
   KuaProfile,
   OrangTuaPair,
   PendaftaranFormData,
+  ProfilDesaSurat,
   RekomendasiNikahMeta,
 } from '../../types/kua';
 import {
@@ -652,10 +653,9 @@ function SuratPernyataanStatusView({
   );
 }
 
-function SuratKeteranganWaliView({ form }: { form: PendaftaranFormData }) {
-  const { waliNikah, calonIstri, orangTuaIstri, profilDesa } = form;
+function KopSuratDesaJepara({ profilDesa }: { profilDesa: ProfilDesaSurat }) {
   return (
-    <div className="f4-paper f4-print-page">
+    <>
       {/* Kop Surat Resmi Pemerintah Kabupaten Jepara dengan Logo di Kiri */}
       <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
         <tbody>
@@ -716,6 +716,15 @@ function SuratKeteranganWaliView({ form }: { form: PendaftaranFormData }) {
           marginBottom: '12pt',
         }}
       />
+    </>
+  );
+}
+
+function SuratKeteranganWaliView({ form }: { form: PendaftaranFormData }) {
+  const { waliNikah, calonIstri, orangTuaIstri, profilDesa } = form;
+  return (
+    <div className="f4-paper f4-print-page">
+      <KopSuratDesaJepara profilDesa={profilDesa} />
 
       <div style={{ textAlign: 'center', marginBottom: '10pt' }}>
         <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
@@ -1121,6 +1130,222 @@ function PernyataanBedaDataView({ form }: { form: PendaftaranFormData }) {
   );
 }
 
+function SuratKeteranganWaliHakimView({ form }: { form: PendaftaranFormData }) {
+  const { waliNikah, calonSuami, calonIstri, orangTuaIstri, profilDesa } = form;
+  const sebab =
+    waliNikah.sebabWaliHakim?.trim() ||
+    'tidak mempunyai wali nasab yang memenuhi syarat sebagai wali nikah';
+  const keteranganTambahan = waliNikah.keteranganWaliHakim?.trim();
+
+  return (
+    <div className="f4-paper f4-print-page">
+      <KopSuratDesaJepara profilDesa={profilDesa} />
+
+      <div style={{ textAlign: 'center', marginBottom: '12pt' }}>
+        <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
+          SURAT KETERANGAN WALI HAKIM
+        </div>
+        <div>Nomor : {val(waliNikah.nomorSuratWaliHakim || profilDesa.nomorSuratWali)}</div>
+      </div>
+
+      <p style={{ margin: '0 0 8pt 0', textAlign: 'justify', lineHeight: 1.5 }}>
+        Yang bertanda tangan di bawah ini Petinggi / Kepala Desa {profilDesa.namaDesa},
+        Kecamatan {profilDesa.kecamatan}, Kabupaten {profilDesa.kabupaten}, menerangkan
+        dengan sebenarnya bahwa:
+      </p>
+
+      <FieldRows
+        rows={[
+          ['1.', 'Nama lengkap', val(calonIstri.nama)],
+          ['2.', 'Binti', val(calonIstri.binBinti || orangTuaIstri.ayah.nama)],
+          ['3.', 'NIK', val(calonIstri.nik)],
+          ['4.', 'Tempat dan tanggal lahir', formatTtl(calonIstri.tempatLahir, calonIstri.tanggalLahir)],
+          ['5.', 'Kewarganegaraan', val(calonIstri.kewarganegaraan)],
+          ['6.', 'Agama', val(calonIstri.agama)],
+          ['7.', 'Pekerjaan', val(calonIstri.pekerjaan)],
+          ['8.', 'Alamat', val(calonIstri.alamat.alamatLengkap)],
+        ]}
+      />
+
+      <p style={{ margin: '8pt 0 8pt 0', textAlign: 'justify', lineHeight: 1.5 }}>
+        Adalah benar warga kami yang bermaksud melangsungkan pernikahan dengan seorang laki-laki
+        bernama <strong>{val(calonSuami.nama)}</strong> bin <strong>{val(calonSuami.binBinti)}</strong>{' '}
+        (NIK: {val(calonSuami.nik)}), alamat {val(calonSuami.alamat.alamatLengkap)}.
+      </p>
+
+      <p style={{ margin: '0 0 8pt 0', textAlign: 'justify', lineHeight: 1.5 }}>
+        Berdasarkan keterangan pihak keluarga dan penelitian data kependudukan desa, wali nikah
+        bagi calon mempelai wanita tersebut adalah <strong>Wali Hakim (Kepala KUA Batealit)</strong>{' '}
+        dikarenakan <strong>{sebab}</strong>
+        {keteranganTambahan ? ` (${keteranganTambahan})` : ''}, sesuai ketentuan Peraturan
+        Menteri Agama tentang Pencatatan Pernikahan.
+      </p>
+
+      <p style={{ margin: '0 0 18pt 0', textAlign: 'justify', lineHeight: 1.5 }}>
+        Demikian Surat Keterangan Wali Hakim ini dibuat dengan sebenar-benarnya agar dapat
+        dipergunakan sebagai kelengkapan administrasi nikah di KUA Batealit.
+      </p>
+
+      <table style={{ width: '100%' }}>
+        <tbody>
+          <tr>
+            <td style={{ width: '50%' }} />
+            <td style={{ width: '50%', textAlign: 'center' }}>
+              <div>
+                {profilDesa.namaDesa}, {formatTanggalIndonesia(profilDesa.tanggalSurat)}
+              </div>
+              <div>Petinggi / Kepala Desa {profilDesa.namaDesa}</div>
+              <div style={{ height: '56pt' }} />
+              <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                {val(profilDesa.namaPetinggi)}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SuratPermohonanWaliHakimView({
+  form,
+  kuaProfile,
+}: {
+  form: PendaftaranFormData;
+  kuaProfile?: KuaProfile;
+}) {
+  const { waliNikah, calonSuami, calonIstri, orangTuaIstri, akadNikah, profilDesa } = form;
+  const sebab =
+    waliNikah.sebabWaliHakim?.trim() ||
+    'tidak terdapat wali nasab yang memenuhi syarat sebagai wali nikah';
+  const keteranganTambahan = waliNikah.keteranganWaliHakim?.trim();
+  const namaKepalaKua = kuaProfile?.namaKepalaKua?.trim();
+
+  return (
+    <div className="f4-paper f4-print-page">
+      <div style={{ textAlign: 'center', margin: '4pt 0 12pt 0' }}>
+        <div style={{ fontWeight: 700, textDecoration: 'underline', fontSize: '12.5pt' }}>
+          SURAT PERMOHONAN MENJADI WALI HAKIM
+        </div>
+      </div>
+
+      <div style={{ textAlign: 'right', marginBottom: '8pt' }}>
+        {profilDesa.namaDesa}, {formatTanggalIndonesia(profilDesa.tanggalSurat)}
+      </div>
+
+      <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '10pt' }}>
+        <tbody>
+          <tr>
+            <td style={{ width: '64pt', verticalAlign: 'top' }}>Perihal</td>
+            <td style={{ width: '12pt', verticalAlign: 'top' }}>:</td>
+            <td style={{ fontWeight: 700 }}>Permohonan Menjadi Wali Hakim</td>
+          </tr>
+          <tr>
+            <td colSpan={3} style={{ paddingTop: '6pt' }}>
+              <div>Kepada Yth.</div>
+              <div style={{ fontWeight: 700 }}>
+                Kepala KUA Batealit{namaKepalaKua ? ` (${namaKepalaKua})` : ''}
+              </div>
+              <div>di Batealit, Jepara</div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p style={{ margin: '0 0 6pt 0', fontStyle: 'italic' }}>Assalamu&apos;alaikum Wr. Wb.</p>
+
+      <p style={{ margin: '0 0 6pt 0', textAlign: 'justify', lineHeight: 1.45 }}>
+        Dengan hormat, saya yang bertanda tangan di bawah ini (Calon Mempelai Wanita):
+      </p>
+
+      <FieldRows
+        rows={[
+          ['1.', 'Nama lengkap', val(calonIstri.nama)],
+          ['2.', 'Binti', val(calonIstri.binBinti || orangTuaIstri.ayah.nama)],
+          ['3.', 'NIK', val(calonIstri.nik)],
+          ['4.', 'Tempat dan tanggal lahir', formatTtl(calonIstri.tempatLahir, calonIstri.tanggalLahir)],
+          ['5.', 'Kewarganegaraan', val(calonIstri.kewarganegaraan)],
+          ['6.', 'Agama', val(calonIstri.agama)],
+          ['7.', 'Pekerjaan', val(calonIstri.pekerjaan)],
+          ['8.', 'Alamat', val(calonIstri.alamat.alamatLengkap)],
+        ]}
+      />
+
+      <p style={{ margin: '8pt 0 6pt 0', textAlign: 'justify', lineHeight: 1.45 }}>
+        Dengan ini memohon dengan hormat kepada Bapak Kepala KUA Batealit agar berkenan
+        bertindak menjadi <strong>Wali Hakim</strong> dalam akad nikah saya dengan calon
+        mempelai pria:
+      </p>
+
+      <FieldRows
+        rows={[
+          ['1.', 'Nama lengkap', val(calonSuami.nama)],
+          ['2.', 'Bin', val(calonSuami.binBinti)],
+          ['3.', 'NIK', val(calonSuami.nik)],
+          ['4.', 'Alamat', val(calonSuami.alamat.alamatLengkap)],
+        ]}
+      />
+
+      <p style={{ margin: '8pt 0 8pt 0', textAlign: 'justify', lineHeight: 1.48 }}>
+        Akad nikah direncanakan pada hari{' '}
+        <strong>
+          {formatHariTanggalIndonesia(akadNikah.tanggalAkad)} pukul {akadNikah.jamAkad} WIB
+        </strong>{' '}
+        bertempat di {val(akadNikah.alamatAkad)}. Permohonan ini saya ajukan karena{' '}
+        <strong>{sebab}</strong>
+        {keteranganTambahan ? ` (${keteranganTambahan})` : ''}.
+      </p>
+
+      <p style={{ margin: '0 0 6pt 0', textAlign: 'justify', lineHeight: 1.48 }}>
+        Demikian surat permohonan ini saya buat dengan sebenar-benarnya. Atas perkenan Bapak
+        Kepala KUA Batealit, saya haturkan terima kasih.
+      </p>
+
+      <p style={{ margin: '0 0 12pt 0', fontStyle: 'italic' }}>Wassalamu&apos;alaikum Wr. Wb.</p>
+
+      <table style={{ width: '100%' }}>
+        <tbody>
+          <tr>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
+              <div>Mengetahui,</div>
+              <div>Petinggi / Kepala Desa {profilDesa.namaDesa}</div>
+              <div style={{ height: '62pt' }} />
+              <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                {val(profilDesa.namaPetinggi)}
+              </div>
+            </td>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
+              <div>Hormat saya / Pemohon,</div>
+              <div style={{ margin: '8pt auto', display: 'flex', justifyContent: 'center' }}>
+                <div
+                  className="materai-box"
+                  style={{
+                    border: '0.75pt solid #000',
+                    width: '66pt',
+                    height: '34pt',
+                    display: 'inline-flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '8.5pt',
+                  }}
+                >
+                  <span>Materai</span>
+                  <span>10.000</span>
+                </div>
+              </div>
+              <div style={{ height: '12pt' }} />
+              <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                {val(calonIstri.nama)}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function DocumentTemplateRenderer({
   templateKey,
   form,
@@ -1167,5 +1392,9 @@ export function DocumentTemplateRenderer({
       return <SuratKuasaView form={form} />;
     case 'beda_data':
       return <PernyataanBedaDataView form={form} />;
+    case 'keterangan_wali_hakim':
+      return <SuratKeteranganWaliHakimView form={form} />;
+    case 'permohonan_wali_hakim':
+      return <SuratPermohonanWaliHakimView form={form} kuaProfile={kuaProfile} />;
   }
 }

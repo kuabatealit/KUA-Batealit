@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Award,
@@ -44,6 +44,7 @@ import {
 } from '../types/kua';
 import { createInitialPendaftaranForm } from '../utils/formDefaults';
 import {
+  mergePenghuluOptions,
   sanitizeAkadForRole,
   sanitizePhone,
   toTitleCase,
@@ -70,12 +71,12 @@ const STEPS: { step: FormStep; title: string; short: string }[] = [
   { step: 1, title: 'Calon Suami & Orang Tua', short: '1. Calon Suami' },
   { step: 2, title: 'Calon Istri & Orang Tua', short: '2. Calon Istri' },
   { step: 3, title: 'Wali, Akad, & Desa', short: '3. Wali & Akad' },
-  { step: 4, title: 'Kuasa & Beda Data', short: '4. Opsional' },
+  { step: 4, title: 'Kuasa, Beda Data & Wali Hakim', short: '4. Opsional' },
   { step: 5, title: 'Pratinjau F4 & Unduh', short: '5. Pratinjau & Unduh' },
 ];
 
 export function DaftarNikahPage() {
-  const { firebaseUser, profile, desaProfiles, kuaProfile } = useAuth();
+  const { firebaseUser, profile, desaProfiles, kuaProfile, penghuluRoster } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -131,15 +132,24 @@ export function DaftarNikahPage() {
   );
   const [previewDoc, setPreviewDoc] = useState<DocTemplateKey>('n1_suami');
   const [zoom, setZoom] = useState<number>(0.78);
-  const [selectedDocs, setSelectedDocs] = useState<DocTemplateKey[]>([
-    'n1_suami',
-    'n1_istri',
-    'n2',
-    'n4',
-    'pernyataan_status',
-    'keterangan_wali',
-    'sptjm',
-  ]);
+  const [selectedDocs, setSelectedDocs] = useState<DocTemplateKey[]>(() => {
+    const base: DocTemplateKey[] = [
+      'n1_suami',
+      'n1_istri',
+      'n2',
+      'n4',
+      'pernyataan_status',
+      'keterangan_wali',
+      'sptjm',
+    ];
+    if (
+      routeState?.loadRecord?.waliNikah?.waliHakimAktif ||
+      routeState?.prefillWali?.jenisWali === 'hakim'
+    ) {
+      base.push('keterangan_wali_hakim', 'permohonan_wali_hakim');
+    }
+    return base;
+  });
 
   const [saving, setSaving] = useState(false);
   const [exportingWord, setExportingWord] = useState(false);
@@ -151,6 +161,15 @@ export function DaftarNikahPage() {
 
   const printAllContainerRef = useRef<HTMLDivElement>(null);
 
+  const penghuluSelectOptions = useMemo(
+    () =>
+      mergePenghuluOptions(
+        penghuluRoster.map((item) => item.nama),
+        form.akadNikah.namaPenghulu,
+      ),
+    [penghuluRoster, form.akadNikah.namaPenghulu],
+  );
+
   // Pick up prefilled Wali from CalculatorPage if present
   useEffect(() => {
     const raw = sessionStorage.getItem('kua_batealit_prefill_wali');
@@ -158,18 +177,25 @@ export function DaftarNikahPage() {
       try {
         const parsed = routeState?.prefillWali ?? JSON.parse(raw || '{}');
         if (parsed?.statusWali) {
+          const isHakim = parsed.jenisWali === 'hakim';
           setForm((prev) => ({
             ...prev,
             waliNikah: {
               ...prev.waliNikah,
               jenisWali: parsed.jenisWali || 'nasab',
               statusWali: parsed.statusWali,
-              nama:
-                parsed.jenisWali === 'hakim'
-                  ? 'Kepala KUA Batealit'
-                  : prev.waliNikah.nama,
+              waliHakimAktif: isHakim ? true : prev.waliNikah.waliHakimAktif,
+              nama: isHakim ? 'Kepala KUA Batealit' : prev.waliNikah.nama,
             },
           }));
+          if (isHakim) {
+            setSelectedDocs((prev) => {
+              const next = new Set(prev);
+              next.add('keterangan_wali_hakim');
+              next.add('permohonan_wali_hakim');
+              return Array.from(next);
+            });
+          }
         }
       } catch {
         // ignore invalid storage
@@ -1284,33 +1310,58 @@ export function DaftarNikahPage() {
             </div>
 
             {isAdminKua && (
-              <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200">
-                <label
-                  htmlFor="akad-penghulu"
-                  className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 mb-1.5"
-                >
-                  <Award className="w-3.5 h-3.5 text-[#D97706]" />
-                  Tambahkan Penghulu{' '}
-                  <span className="font-normal text-[#047857]">
-                    (Khusus Admin KUA · Tampil di Kalender Jadwal Nikah)
-                  </span>
-                </label>
-                <input
+              <div className="p-4 rounded-xl bg-emerald-50/50 border border-emerald-200 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="akad-penghulu"
+                    className="flex items-center gap-1.5 text-xs font-semibold text-slate-800"
+                  >
+                    <Award className="w-3.5 h-3.5 text-[#D97706]" />
+                    Penghulu yang Menghadiri{' '}
+                    <span className="font-normal text-[#047857]">
+                      (Khusus Admin KUA · Pilih dari Daftar Penghulu)
+                    </span>
+                  </label>
+                  <Link
+                    to="/admin/profil#daftar-penghulu"
+                    className="text-xs font-semibold text-[#047857] hover:underline"
+                  >
+                    + Kelola Daftar Penghulu
+                  </Link>
+                </div>
+                <select
                   id="akad-penghulu"
-                  type="text"
                   value={form.akadNikah.namaPenghulu || ''}
                   onChange={(e) =>
                     setForm((prev) => ({
                       ...prev,
                       akadNikah: {
                         ...prev.akadNikah,
-                        namaPenghulu: toTitleCase(e.target.value, true),
+                        namaPenghulu: e.target.value,
                       },
                     }))
                   }
-                  placeholder="Contoh: H. Ahmad Sholihin, S.Ag."
                   className="w-full px-3 py-2 text-sm bg-white border border-emerald-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#047857]/30"
-                />
+                >
+                  <option value="">-- Pilih Penghulu yang Menghadiri --</option>
+                  {penghuluSelectOptions.map((nama) => (
+                    <option key={nama} value={nama}>
+                      {nama}
+                    </option>
+                  ))}
+                </select>
+                {penghuluRoster.length === 0 && (
+                  <p className="text-[11px] text-amber-800">
+                    Daftar Penghulu belum diisi. Tambahkan nama penghulu terlebih dahulu di menu{' '}
+                    <Link
+                      to="/admin/profil#daftar-penghulu"
+                      className="font-semibold underline hover:text-amber-950"
+                    >
+                      Profil KUA &amp; Daftar Penghulu
+                    </Link>
+                    .
+                  </p>
+                )}
               </div>
             )}
 
@@ -1711,6 +1762,178 @@ export function DaftarNikahPage() {
             )}
           </section>
 
+          <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900">
+                  Berkas 10 &amp; 11 — Surat Keterangan &amp; Permohonan Wali Hakim (Opsional)
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Aktifkan apabila mempelai wanita menggunakan Wali Hakim (Kepala KUA Batealit).
+                  Menghasilkan Surat Keterangan Wali Hakim (kop resmi Kabupaten Jepara) dan Surat
+                  Permohonan Menjadi Wali Hakim kepada Kepala KUA.
+                </p>
+              </div>
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  id="toggle-wali-hakim"
+                  type="checkbox"
+                  checked={Boolean(form.waliNikah.waliHakimAktif)}
+                  onChange={(e) => {
+                    const checked = e.target.checked;
+                    setForm((prev) => ({
+                      ...prev,
+                      waliNikah: {
+                        ...prev.waliNikah,
+                        waliHakimAktif: checked,
+                        jenisWali: checked ? 'hakim' : prev.waliNikah.jenisWali,
+                        statusWali: checked
+                          ? 'Wali Hakim (Kepala KUA Batealit)'
+                          : prev.waliNikah.statusWali,
+                        nama:
+                          checked && !prev.waliNikah.nama.trim()
+                            ? 'Kepala KUA Batealit'
+                            : prev.waliNikah.nama,
+                      },
+                    }));
+                    setSelectedDocs((prev) => {
+                      const next = new Set(prev);
+                      if (checked) {
+                        next.add('keterangan_wali_hakim');
+                        next.add('permohonan_wali_hakim');
+                      } else {
+                        next.delete('keterangan_wali_hakim');
+                        next.delete('permohonan_wali_hakim');
+                      }
+                      return Array.from(next);
+                    });
+                  }}
+                />
+                Aktifkan Berkas Wali Hakim
+              </label>
+            </div>
+
+            {form.waliNikah.waliHakimAktif && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                <div>
+                  <label
+                    htmlFor="wali-hakim-nomor"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Nomor Surat Keterangan Wali Hakim (Desa)
+                  </label>
+                  <input
+                    id="wali-hakim-nomor"
+                    type="text"
+                    value={form.waliNikah.nomorSuratWaliHakim || ''}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        waliNikah: {
+                          ...prev.waliNikah,
+                          nomorSuratWaliHakim: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="Kosongkan untuk mengikuti Nomor Surat Wali"
+                    className="w-full px-3 py-2 text-sm font-mono-tabular border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="wali-hakim-sebab-preset"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Pilih Sebab / Alasan Wali Hakim (Cepat)
+                  </label>
+                  <select
+                    id="wali-hakim-sebab-preset"
+                    value=""
+                    onChange={(e) => {
+                      if (!e.target.value) return;
+                      setForm((prev) => ({
+                        ...prev,
+                        waliNikah: {
+                          ...prev.waliNikah,
+                          sebabWaliHakim: e.target.value,
+                        },
+                      }));
+                    }}
+                    className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg"
+                  >
+                    <option value="">-- Pilih Alasan Standar PMA --</option>
+                    <option value="tidak mempunyai wali nasab sama sekali">
+                      Tidak mempunyai wali nasab sama sekali
+                    </option>
+                    <option value="wali nasab tidak diketahui keberadaannya (mafqud)">
+                      Wali nasab tidak diketahui keberadaannya (Mafqud)
+                    </option>
+                    <option value="wali nasab berada di tempat yang sangat jauh / tidak dapat dihadirkan">
+                      Wali nasab berada di tempat jauh / tidak dapat dihadirkan
+                    </option>
+                    <option value="wali nasab beragama non-Islam (tidak memenuhi syarat wali)">
+                      Wali nasab tidak memenuhi syarat syari (beragama non-Islam)
+                    </option>
+                    <option value="wali nasab enggan / adhol berdasarkan Penetapan Pengadilan Agama">
+                      Wali Adhol (dengan Penetapan Pengadilan Agama)
+                    </option>
+                  </select>
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="wali-hakim-sebab"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Alasan / Sebab Penggunaan Wali Hakim (Tercetak di Kedua Surat)
+                  </label>
+                  <input
+                    id="wali-hakim-sebab"
+                    type="text"
+                    value={form.waliNikah.sebabWaliHakim || ''}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        waliNikah: {
+                          ...prev.waliNikah,
+                          sebabWaliHakim: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="Contoh: tidak mempunyai wali nasab yang memenuhi syarat sebagai wali nikah"
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <label
+                    htmlFor="wali-hakim-keterangan"
+                    className="block text-xs font-medium text-slate-700 mb-1"
+                  >
+                    Keterangan Tambahan / Nomor Penetapan PA (Opsional)
+                  </label>
+                  <input
+                    id="wali-hakim-keterangan"
+                    type="text"
+                    value={form.waliNikah.keteranganWaliHakim || ''}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        waliNikah: {
+                          ...prev.waliNikah,
+                          keteranganWaliHakim: e.target.value,
+                        },
+                      }))
+                    }
+                    placeholder="Contoh: Sesuai Surat Pernyataan Saksi Keluarga / Penetapan PA Jepara No. ..."
+                    className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
+                  />
+                </div>
+              </div>
+            )}
+          </section>
+
           <div className="flex justify-between">
             <button
               type="button"
@@ -1738,7 +1961,7 @@ export function DaftarNikahPage() {
             <div className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-slate-900">
-                  Checklist Berkas ({selectedDocs.length}/10)
+                  Checklist Berkas ({selectedDocs.length}/{DOC_TEMPLATES.length})
                 </h2>
                 <div className="flex items-center gap-2 text-xs">
                   <button

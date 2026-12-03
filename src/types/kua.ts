@@ -64,6 +64,11 @@ export interface JadwalPublik {
   updatedAt?: unknown;
 }
 
+export interface PenghuluRosterEntry {
+  id: string;
+  nama: string;
+}
+
 export interface JadwalCatatanInternal {
   jadwalId: string;
   catatan: string;
@@ -135,6 +140,9 @@ export interface WaliNikahData {
   jenisWali: 'nasab' | 'hakim';
   statusWali: string; // e.g., Ayah Kandung, Kakak Kandung, Wali Hakim (Kepala KUA Batealit)
   sebabWaliHakim?: string;
+  waliHakimAktif?: boolean;
+  nomorSuratWaliHakim?: string;
+  keteranganWaliHakim?: string;
 }
 
 export interface AkadNikahData {
@@ -223,7 +231,9 @@ export type DocTemplateKey =
   | 'keterangan_wali'
   | 'sptjm'
   | 'surat_kuasa'
-  | 'beda_data';
+  | 'beda_data'
+  | 'keterangan_wali_hakim'
+  | 'permohonan_wali_hakim';
 
 export interface DocTemplateMeta {
   key: DocTemplateKey;
@@ -302,6 +312,20 @@ export const DOC_TEMPLATES: DocTemplateMeta[] = [
     nomor: '9',
     judul: 'Surat Pernyataan (Pilihan / Beda Data)',
     subjudul: 'Opsional apabila terdapat perbedaan data KTP/KK/Akta/Ijazah',
+    wajibUmum: false,
+  },
+  {
+    key: 'keterangan_wali_hakim',
+    nomor: '10',
+    judul: 'Surat Keterangan Wali Hakim',
+    subjudul: 'Opsional — Kop Resmi Pemerintah Kabupaten Jepara & Mengetahui Petinggi',
+    wajibUmum: false,
+  },
+  {
+    key: 'permohonan_wali_hakim',
+    nomor: '11',
+    judul: 'Surat Permohonan Menjadi Wali Hakim',
+    subjudul: 'Opsional — Ditujukan kepada Kepala KUA Batealit',
     wajibUmum: false,
   },
 ];
