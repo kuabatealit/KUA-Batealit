@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
@@ -32,20 +32,46 @@ import {
 
 export function StandarPelayananPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const katalogSectionRef = useRef<HTMLElement>(null);
   const [selectedFungsi, setSelectedFungsi] = useState<FungsiKuaCode | 'SEMUA'>(() =>
     parseFungsiParam(searchParams.get('fungsi')),
   );
   const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
   const [showDelapanFungsi, setShowDelapanFungsi] = useState(false);
-  const [activeService, setActiveService] = useState<StandarPelayananItem | null>(null);
+  const [activeService, setActiveService] = useState<StandarPelayananItem | null>(() => {
+    const layananId = searchParams.get('layanan');
+    return layananId ? STANDAR_PELAYANAN_KUA.find((s) => s.id === layananId) || null : null;
+  });
   const [checkedSyarat, setCheckedSyarat] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const paramFungsi = parseFungsiParam(searchParams.get('fungsi'));
     const paramQ = searchParams.get('q') ?? '';
+    const paramLayanan = searchParams.get('layanan');
     setSelectedFungsi(paramFungsi);
     setSearchQuery(paramQ);
+    if (paramLayanan) {
+      const matched = STANDAR_PELAYANAN_KUA.find((s) => s.id === paramLayanan) || null;
+      setActiveService(matched);
+    }
   }, [searchParams]);
+
+  useEffect(() => {
+    const hasFilterIntent =
+      Boolean(searchParams.get('q')?.trim()) ||
+      Boolean(searchParams.get('fungsi')) ||
+      Boolean(searchParams.get('layanan')) ||
+      location.hash === '#katalog-sop';
+
+    if (!hasFilterIntent) return;
+    if (document.activeElement?.id === 'cari-standar-pelayanan') return;
+
+    const timer = window.setTimeout(() => {
+      katalogSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [location.key, location.hash, searchParams]);
 
   const updateFilters = (nextFungsi: FungsiKuaCode | 'SEMUA', nextQ: string) => {
     setSelectedFungsi(nextFungsi);
@@ -58,6 +84,19 @@ export function StandarPelayananPage() {
       nextParams.set('q', nextQ.trim());
     }
     setSearchParams(nextParams, { replace: true });
+  };
+
+  const openServiceModal = (item: StandarPelayananItem) => {
+    setActiveService(item);
+  };
+
+  const closeServiceModal = () => {
+    setActiveService(null);
+    if (searchParams.has('layanan')) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('layanan');
+      setSearchParams(nextParams, { replace: true });
+    }
   };
 
   const filteredItems = useMemo(
@@ -89,11 +128,11 @@ export function StandarPelayananPage() {
   useEffect(() => {
     if (!activeService) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveService(null);
+      if (e.key === 'Escape') closeServiceModal();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeService]);
+  }, [activeService, searchParams]);
 
   const toggleSyaratCheck = (serviceId: string, key: string) => {
     const fullKey = `${serviceId}:${key}`;
@@ -231,7 +270,12 @@ export function StandarPelayananPage() {
       </section>
 
       {/* Filter Bar & Search */}
-      <section aria-labelledby="daftar-sop-heading" className="space-y-5">
+      <section
+        id="katalog-sop"
+        ref={katalogSectionRef}
+        aria-labelledby="daftar-sop-heading"
+        className="space-y-5 scroll-mt-20"
+      >
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
             <h2 id="daftar-sop-heading" className="text-2xl font-bold text-slate-900">
@@ -298,6 +342,23 @@ export function StandarPelayananPage() {
             );
           })}
         </div>
+
+        {searchQuery.trim() && (
+          <div className="bg-[#F0F5F1] border border-[#CBE0D0] rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <p className="text-slate-800">
+              Menampilkan <strong className="text-[#006316]">{filteredItems.length}</strong> dari 28
+              layanan untuk kata kunci &ldquo;
+              <strong className="text-slate-900">{searchQuery.trim()}</strong>&rdquo;
+            </p>
+            <button
+              type="button"
+              onClick={() => updateFilters(selectedFungsi, '')}
+              className="font-semibold text-[#006316] hover:underline"
+            >
+              Reset Kata Kunci
+            </button>
+          </div>
+        )}
 
         {activeFungsiMeta && (
           <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex items-start gap-3">
@@ -372,7 +433,7 @@ export function StandarPelayananPage() {
                   <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => setActiveService(item)}
+                      onClick={() => openServiceModal(item)}
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#006316] hover:bg-[#004D11] rounded-lg transition-colors whitespace-nowrap"
                     >
                       <FileCheck2 className="w-3.5 h-3.5" />
@@ -403,7 +464,7 @@ export function StandarPelayananPage() {
           aria-modal="true"
           aria-labelledby="sop-detail-title"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-[2px]"
-          onClick={() => setActiveService(null)}
+          onClick={closeServiceModal}
         >
           <div
             className="bg-white border border-slate-200 rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
@@ -424,7 +485,7 @@ export function StandarPelayananPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveService(null)}
+                onClick={closeServiceModal}
                 aria-label={`Tutup detail ${activeService.namaLayanan}`}
                 className="p-2 rounded-lg text-slate-500 hover:bg-slate-100 shrink-0"
               >

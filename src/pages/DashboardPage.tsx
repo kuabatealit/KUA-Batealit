@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -31,10 +31,12 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { DESA_BATEALIT } from '../data/wilayah';
 import {
+  filterStandarPelayanan,
   FUNGSI_KUA_LIST,
   REGULASI_SP_KUA,
   STANDAR_PELAYANAN_KUA,
   type FungsiKuaCode,
+  type StandarPelayananItem,
 } from '../data/standarPelayananKua';
 import { getCalendarDetailForIsoDate } from '../utils/calendars';
 import {
@@ -142,12 +144,39 @@ export function DashboardPage() {
   const todayIso = useMemo(() => toIsoDateLocal(today), [today]);
 
   const [heroSearchQuery, setHeroSearchQuery] = useState('');
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
+  const [highlightedIdx, setHighlightedIdx] = useState(-1);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
   const [viewMode, setViewMode] = useState<ViewMode>('bulanan');
   const [selectedDesa, setSelectedDesa] = useState<string>('semua');
   const [selectedIsoDate, setSelectedIsoDate] = useState<string>(todayIso);
   const [modalOpen, setModalOpen] = useState(false);
+
+  const heroSearchMatches = useMemo(
+    () => filterStandarPelayanan('SEMUA', heroSearchQuery),
+    [heroSearchQuery],
+  );
+
+  const fungsiNamaByCode = useMemo(
+    () => new Map(FUNGSI_KUA_LIST.map((f) => [f.code, f.nama])),
+    [],
+  );
+
+  useEffect(() => {
+    const onMouseDown = (event: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(event.target as Node)
+      ) {
+        setSearchDropdownOpen(false);
+        setHighlightedIdx(-1);
+      }
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    return () => document.removeEventListener('mousedown', onMouseDown);
+  }, []);
 
   const countByFungsi = useMemo(() => {
     const counts: Record<FungsiKuaCode, number> = {
@@ -229,14 +258,59 @@ export function DashboardPage() {
     [filteredSchedules, monthPrefix],
   );
 
+  const navigateToSpecificService = (item: StandarPelayananItem, rawQuery: string) => {
+    setSearchDropdownOpen(false);
+    setHighlightedIdx(-1);
+    const trimmed = rawQuery.trim();
+    const params = new URLSearchParams();
+    if (trimmed) params.set('q', trimmed);
+    params.set('layanan', item.id);
+    navigate(`/standar-pelayanan?${params.toString()}#katalog-sop`);
+  };
+
   const handleHeroSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = heroSearchQuery.trim();
-    if (!trimmed) {
-      navigate('/standar-pelayanan');
+    if (searchDropdownOpen && highlightedIdx >= 0 && heroSearchMatches[highlightedIdx]) {
+      navigateToSpecificService(heroSearchMatches[highlightedIdx], heroSearchQuery);
       return;
     }
-    navigate(`/standar-pelayanan?q=${encodeURIComponent(trimmed)}`);
+    const trimmed = heroSearchQuery.trim();
+    setSearchDropdownOpen(false);
+    if (!trimmed) {
+      navigate('/standar-pelayanan#katalog-sop');
+      return;
+    }
+    const exactTitleMatch =
+      heroSearchMatches.length > 0 &&
+      heroSearchMatches[0].namaLayanan.toLowerCase() === trimmed.toLowerCase();
+    if (heroSearchMatches.length === 1 || exactTitleMatch) {
+      navigateToSpecificService(heroSearchMatches[0], trimmed);
+      return;
+    }
+    navigate(`/standar-pelayanan?q=${encodeURIComponent(trimmed)}#katalog-sop`);
+  };
+
+  const handleHeroSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Escape') {
+      setSearchDropdownOpen(false);
+      setHighlightedIdx(-1);
+      return;
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setSearchDropdownOpen(true);
+      if (heroSearchMatches.length > 0) {
+        setHighlightedIdx((prev) => (prev + 1) % heroSearchMatches.length);
+      }
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setSearchDropdownOpen(true);
+      if (heroSearchMatches.length > 0) {
+        setHighlightedIdx((prev) => (prev <= 0 ? heroSearchMatches.length - 1 : prev - 1));
+      }
+    }
   };
 
   const handlePrevMonth = () => {
@@ -267,7 +341,7 @@ export function DashboardPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
       {/* Kemenag.go.id Style Framed Emerald Hero Banner */}
-      <section className="rounded-2xl overflow-hidden bg-gradient-to-br from-[#006316] via-[#066F20] to-[#013D0D] text-white border-b-4 border-[#F0C001] shadow-sm">
+      <section className="rounded-2xl bg-gradient-to-br from-[#006316] via-[#066F20] to-[#013D0D] text-white border-b-4 border-[#F0C001] shadow-sm">
         <div className="p-6 sm:p-9 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           <div className="lg:col-span-7 flex flex-col justify-between space-y-6">
             <div>
@@ -284,34 +358,144 @@ export function DashboardPage() {
               </p>
             </div>
 
-            {/* Integrated Portal Search Bar (Signature kemenag.go.id pattern) */}
-            <form
-              onSubmit={handleHeroSearchSubmit}
-              className="flex flex-col sm:flex-row items-stretch gap-2.5 max-w-2xl"
-              role="search"
-              aria-label="Cari layanan KUA Batealit"
-            >
-              <div className="relative flex-1">
-                <label htmlFor="hero-layanan-search" className="sr-only">
-                  Cari standar pelayanan atau formulir KUA
-                </label>
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
-                <input
-                  id="hero-layanan-search"
-                  type="search"
-                  value={heroSearchQuery}
-                  onChange={(e) => setHeroSearchQuery(e.target.value)}
-                  placeholder="Cari layanan KUA, syarat nikah, wakaf, atau SOP..."
-                  className="w-full pl-10 pr-4 py-2.5 text-sm text-slate-900 bg-white rounded-lg border border-transparent focus:outline-none focus:ring-2 focus:ring-[#F0C001]"
-                />
-              </div>
-              <button
-                type="submit"
-                className="px-5 py-2.5 text-sm font-bold text-[#00330B] bg-[#F0C001] hover:bg-[#FFD21E] rounded-lg transition-colors whitespace-nowrap shrink-0"
+            {/* Integrated Portal Search Bar with Live 28-Service Direct Dropdown */}
+            <div ref={searchContainerRef} className="relative max-w-2xl">
+              <form
+                onSubmit={handleHeroSearchSubmit}
+                className="flex flex-col sm:flex-row items-stretch gap-2.5"
+                role="search"
+                aria-label="Cari layanan KUA Batealit"
               >
-                Cari Layanan
-              </button>
-            </form>
+                <div className="relative flex-1">
+                  <label htmlFor="hero-layanan-search" className="sr-only">
+                    Cari standar pelayanan atau formulir KUA
+                  </label>
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <input
+                    id="hero-layanan-search"
+                    type="search"
+                    role="combobox"
+                    aria-expanded={searchDropdownOpen}
+                    aria-controls="hero-layanan-listbox"
+                    aria-autocomplete="list"
+                    autoComplete="off"
+                    value={heroSearchQuery}
+                    onFocus={() => setSearchDropdownOpen(true)}
+                    onKeyDown={handleHeroSearchKeyDown}
+                    onChange={(e) => {
+                      setHeroSearchQuery(e.target.value);
+                      setSearchDropdownOpen(true);
+                      setHighlightedIdx(-1);
+                    }}
+                    placeholder="Cari dari 28 layanan KUA (cth: rekom nikah, wali, wakaf, masjid)..."
+                    className="w-full pl-10 pr-4 py-2.5 text-sm text-slate-900 bg-white rounded-lg border border-transparent focus:outline-none focus:ring-2 focus:ring-[#F0C001]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 text-sm font-bold text-[#00330B] bg-[#F0C001] hover:bg-[#FFD21E] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                >
+                  Cari Layanan
+                </button>
+              </form>
+
+              {searchDropdownOpen && (
+                <div
+                  id="hero-layanan-listbox"
+                  role="listbox"
+                  aria-label="Daftar 28 Standar Pelayanan KUA"
+                  className="absolute left-0 right-0 mt-2 bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xl z-50 overflow-hidden"
+                >
+                  <div className="px-4 py-2.5 bg-[#F0F5F1] border-b border-slate-200 flex items-center justify-between gap-2 text-xs">
+                    <span className="font-semibold text-[#006316]">
+                      {heroSearchQuery.trim()
+                        ? `${heroSearchMatches.length} dari 28 Standar Pelayanan cocok`
+                        : 'Pilih langsung dari 28 Standar Pelayanan KUA (888/2026)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSearchDropdownOpen(false)}
+                      className="text-slate-500 hover:text-slate-800 font-medium"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+
+                  {heroSearchMatches.length === 0 ? (
+                    <div className="p-5 text-center space-y-2">
+                      <p className="text-xs text-slate-600">
+                        Tidak ditemukan layanan untuk kata kunci &ldquo;{heroSearchQuery}&rdquo;.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHeroSearchQuery('');
+                          setHighlightedIdx(-1);
+                        }}
+                        className="text-xs font-semibold text-[#006316] hover:underline"
+                      >
+                        Tampilkan semua 28 layanan
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
+                      {heroSearchMatches.map((item, idx) => {
+                        const active = idx === highlightedIdx;
+                        const fungsiNama = fungsiNamaByCode.get(item.fungsi) || '';
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onMouseEnter={() => setHighlightedIdx(idx)}
+                            onClick={() => navigateToSpecificService(item, heroSearchQuery)}
+                            className={`w-full text-left px-4 py-3 flex items-start justify-between gap-3 transition-colors ${
+                              active ? 'bg-[#F0F5F1]' : 'hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="min-w-0 space-y-0.5">
+                              <p className="text-[11px] font-mono-tabular font-semibold text-[#006316]">
+                                #{String(item.nomorUrut).padStart(2, '0')} · Fungsi {item.fungsi} (
+                                {fungsiNama})
+                              </p>
+                              <p className="text-sm font-bold text-slate-900 leading-snug">
+                                {item.namaLayanan}
+                              </p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {item.jangkaWaktu} · {item.biaya}
+                              </p>
+                            </div>
+                            <span className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[#006316] mt-1">
+                              Buka SOP
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {heroSearchQuery.trim() && heroSearchMatches.length > 1 && (
+                    <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSearchDropdownOpen(false);
+                          navigate(
+                            `/standar-pelayanan?q=${encodeURIComponent(heroSearchQuery.trim())}#katalog-sop`,
+                          );
+                        }}
+                        className="text-xs font-bold text-[#006316] hover:underline inline-flex items-center gap-1"
+                      >
+                        Lihat semua {heroSearchMatches.length} hasil layanan di Katalog
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             <div className="flex flex-wrap items-center gap-3">
               <Link

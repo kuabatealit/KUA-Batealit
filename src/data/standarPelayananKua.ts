@@ -1407,24 +1407,58 @@ export function filterStandarPelayanan(
   query: string,
 ): StandarPelayananItem[] {
   const q = query.trim().toLowerCase();
-  return STANDAR_PELAYANAN_KUA.filter((item) => {
-    if (fungsiFilter !== 'SEMUA' && item.fungsi !== fungsiFilter) {
-      return false;
-    }
-    if (!q) return true;
+  const base = STANDAR_PELAYANAN_KUA.filter(
+    (item) => fungsiFilter === 'SEMUA' || item.fungsi === fungsiFilter,
+  );
+  if (!q) return base;
+
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const fungsiNameByCode = new Map(
+    FUNGSI_KUA_LIST.map((f) => [f.code, `${f.nama} ${f.judulResmi}`.toLowerCase()]),
+  );
+
+  const scored: { item: StandarPelayananItem; score: number }[] = [];
+
+  for (const item of base) {
+    const titleLower = item.namaLayanan.toLowerCase();
+    const produkLower = item.produk.toLowerCase();
+    const ringkasanLower = item.ringkasan.toLowerCase();
+    const fungsiLower = fungsiNameByCode.get(item.fungsi) || '';
+    const nomorLabel = `${item.nomorUrut} ${String(item.nomorUrut).padStart(2, '0')} fungsi ${item.fungsi.toLowerCase()}`;
+
     const haystack = [
-      item.namaLayanan,
-      item.ringkasan,
-      item.produk,
-      item.biaya,
-      item.jangkaWaktu,
-      ...item.persyaratan.flatMap((g) => g.items),
-      ...item.prosedur,
-    ]
-      .join(' ')
-      .toLowerCase();
-    return haystack.includes(q);
+      nomorLabel,
+      fungsiLower,
+      titleLower,
+      ringkasanLower,
+      produkLower,
+      item.biaya.toLowerCase(),
+      item.jangkaWaktu.toLowerCase(),
+      (item.catatanTambahan || '').toLowerCase(),
+      ...item.persyaratan.flatMap((g) => g.items.map((s) => s.toLowerCase())),
+      ...item.prosedur.map((p) => p.toLowerCase()),
+      ...item.komponen.dasarHukum.map((d) => d.toLowerCase()),
+    ].join(' ');
+
+    const allMatch = tokens.every((t) => haystack.includes(t));
+    if (!allMatch) continue;
+
+    let score = 1;
+    if (titleLower === q) score += 200;
+    else if (titleLower.includes(q)) score += 100;
+    else if (tokens.every((t) => titleLower.includes(t))) score += 60;
+    else if (produkLower.includes(q)) score += 25;
+    else if (ringkasanLower.includes(q)) score += 12;
+
+    scored.push({ item, score });
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.item.nomorUrut - b.item.nomorUrut;
   });
+
+  return scored.map((entry) => entry.item);
 }
 
 const VALID_FUNGSI_CODES: ReadonlySet<string> = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'G']);

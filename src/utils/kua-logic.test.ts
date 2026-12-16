@@ -592,7 +592,8 @@ test('Standar Pelayanan KUA implements Kepdirjen Bimas Islam No. 888 Tahun 2026 
   }
 
   const rekom = filterStandarPelayanan('A', 'Penerbitan Surat Rekomendasi Nikah');
-  assert.equal(rekom.length, 1);
+  assert.ok(rekom.length >= 1);
+  assert.equal(rekom[0].nomorUrut, 3);
   assert.equal(rekom[0].halamanTerkait?.to, '/rekomendasi-nikah');
 
   const wakaf = filterStandarPelayanan('SEMUA', 'wakaf');
@@ -606,6 +607,24 @@ test('parseFungsiParam safely resolves ?fungsi= URL query parameters', () => {
   assert.equal(parseFungsiParam('Z'), 'SEMUA');
   assert.equal(parseFungsiParam(''), 'SEMUA');
   assert.equal(parseFungsiParam(null), 'SEMUA');
+});
+
+test('filterStandarPelayanan supports tokenized Indonesian queries and ranks matching service titles first', () => {
+  const rekom = filterStandarPelayanan('SEMUA', 'rekomendasi nikah');
+  assert.ok(rekom.length >= 1);
+  assert.equal(rekom[0].nomorUrut, 3);
+
+  const duplikat = filterStandarPelayanan('SEMUA', 'duplikat buku nikah');
+  assert.ok(duplikat.length >= 1);
+  assert.equal(duplikat[0].nomorUrut, 5);
+
+  const simas = filterStandarPelayanan('SEMUA', 'simas masjid');
+  assert.ok(simas.length >= 1);
+  assert.equal(simas[0].fungsi, 'C');
+
+  const rujuk = filterStandarPelayanan('SEMUA', 'rujuk');
+  assert.ok(rujuk.length >= 1);
+  assert.equal(rujuk[0].nomorUrut, 11);
 });
 
 
