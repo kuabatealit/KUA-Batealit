@@ -393,4 +393,24 @@ export function mergePenghuluOptions(
   return result;
 }
 
+/**
+ * Normalizes time strings (e.g. "9:5", "09:00:00", "09.00") into strict "HH:mm"
+ * 24-hour format required by Firestore security rules (`^[0-2][0-9]:[0-5][0-9]$`).
+ */
+export function normalizeJamAkad(input?: string): string {
+  const raw = (input || '').trim().replace('.', ':');
+  const match = raw.match(/^(\d{1,2}):(\d{1,2})(?::\d{1,2})?$/);
+  if (!match) return '';
+  const hh = Number(match[1]);
+  const mm = Number(match[2]);
+  if (!Number.isInteger(hh) || !Number.isInteger(mm) || hh < 0 || hh > 23 || mm < 0 || mm > 59) {
+    return '';
+  }
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+}
+
+export function isValidIsoDateString(input?: string): boolean {
+  return Boolean(input && parseIsoDateLocal(input.trim()) !== null);
+}
+
 

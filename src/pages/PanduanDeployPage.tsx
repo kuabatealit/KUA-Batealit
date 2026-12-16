@@ -1,8 +1,21 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, CloudUpload, Database, GitBranch, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Check, CloudUpload, Copy, Database, GitBranch, ShieldCheck } from 'lucide-react';
+import firestoreRulesRaw from '../../firestore.rules?raw';
 
 export function PanduanDeployPage() {
+  const [copiedRules, setCopiedRules] = useState(false);
+
+  const handleCopyRules = async () => {
+    try {
+      await navigator.clipboard.writeText(firestoreRulesRaw);
+      setCopiedRules(true);
+      setTimeout(() => setCopiedRules(false), 2500);
+    } catch {
+      // Fallback ignored if clipboard blocked
+    }
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       <div>
@@ -40,10 +53,43 @@ export function PanduanDeployPage() {
             </li>
             <li>
               Masuk ke menu <strong>Firestore Database → Rules</strong>, salin seluruh isi
-              file <code className="font-mono-tabular bg-slate-100 px-1.5 py-0.5 rounded">firestore.rules</code>{' '}
-              dari repositori proyek ini, lalu klik <strong>Publish</strong>.
+              aturan <code className="font-mono-tabular bg-slate-100 px-1.5 py-0.5 rounded">firestore.rules</code>{' '}
+              di bawah ini, tempelkan ke editor Rules, lalu klik <strong>Publish</strong>.
             </li>
           </ol>
+
+          <div className="pt-2 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-slate-700">
+                Isi File firestore.rules Terbaru (Siap Tempel di Firebase Console)
+              </span>
+              <button
+                type="button"
+                onClick={handleCopyRules}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#047857] hover:bg-emerald-800 rounded-lg transition-colors"
+              >
+                {copiedRules ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    Tersalin ke Clipboard
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    Salin Isi firestore.rules
+                  </>
+                )}
+              </button>
+            </div>
+            <details className="bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <summary className="text-xs font-medium text-slate-700 cursor-pointer select-none">
+                Lihat pratinjau kode firestore.rules ({firestoreRulesRaw.split('\n').length} baris)
+              </summary>
+              <pre className="mt-3 bg-slate-900 text-slate-100 text-[11px] font-mono-tabular rounded-lg p-3 max-h-72 overflow-auto leading-relaxed">
+                {firestoreRulesRaw}
+              </pre>
+            </details>
+          </div>
         </section>
 
         <section className="bg-white border border-slate-200 rounded-2xl p-6 space-y-3">

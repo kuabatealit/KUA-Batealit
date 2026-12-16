@@ -44,7 +44,9 @@ import {
 } from '../types/kua';
 import { createInitialPendaftaranForm } from '../utils/formDefaults';
 import {
+  isValidIsoDateString,
   mergePenghuluOptions,
+  normalizeJamAkad,
   sanitizeAkadForRole,
   sanitizePhone,
   toTitleCase,
@@ -152,8 +154,11 @@ export function DaftarNikahPage() {
   });
 
   const [saving, setSaving] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingWord, setExportingWord] = useState(false);
+  const [downloadErrorMsg, setDownloadErrorMsg] = useState('');
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
+  const [saveErrorMsg, setSaveErrorMsg] = useState('');
   const [validationBanner, setValidationBanner] = useState<string[]>([]);
   const [iddahJenis, setIddahJenis] = useState<JenisPerceraian>('cerai_hidup');
   const [iddahKondisi, setIddahKondisi] = useState<KondisiIstriIddah>('masih_haid');
@@ -310,11 +315,15 @@ export function DaftarNikahPage() {
   const collectValidationErrors = (): string[] => {
     const errors: string[] = [];
 
-    if (!form.calonSuami.nama.trim()) errors.push('Nama Calon Suami wajib diisi.');
+    if (form.calonSuami.nama.trim().length < 2) {
+      errors.push('Nama Calon Suami wajib diisi minimal 2 karakter.');
+    }
     if (!validateNik(form.calonSuami.nik).isValid) {
       errors.push('NIK Calon Suami wajib tepat 16 digit angka.');
     }
-    if (!form.calonIstri.nama.trim()) errors.push('Nama Calon Istri wajib diisi.');
+    if (form.calonIstri.nama.trim().length < 2) {
+      errors.push('Nama Calon Istri wajib diisi minimal 2 karakter.');
+    }
     if (!validateNik(form.calonIstri.nik).isValid) {
       errors.push('NIK Calon Istri wajib tepat 16 digit angka.');
     }
@@ -381,11 +390,17 @@ export function DaftarNikahPage() {
       }
     }
 
-    if (!form.waliNikah.nama.trim()) errors.push('Nama Wali Nikah wajib diisi.');
-    if (!form.akadNikah.tanggalAkad) errors.push('Tanggal Akad Nikah wajib dipilih.');
-    if (!form.akadNikah.jamAkad) errors.push('Jam Akad Nikah wajib dipilih.');
-    if (!form.akadNikah.alamatAkad.trim()) {
-      errors.push('Alamat / Lokasi Akad Nikah wajib diisi.');
+    if (form.waliNikah.nama.trim().length < 2) {
+      errors.push('Nama Wali Nikah wajib diisi minimal 2 karakter.');
+    }
+    if (!isValidIsoDateString(form.akadNikah.tanggalAkad)) {
+      errors.push('Tanggal Akad Nikah wajib berformat tanggal yang valid.');
+    }
+    if (!normalizeJamAkad(form.akadNikah.jamAkad)) {
+      errors.push('Jam Akad Nikah wajib dipilih (format HH:MM).');
+    }
+    if (form.akadNikah.alamatAkad.trim().length < 3) {
+      errors.push('Alamat / Lokasi Akad Nikah wajib diisi minimal 3 karakter.');
     }
 
     return errors;
@@ -393,6 +408,7 @@ export function DaftarNikahPage() {
 
   const handleSaveToFirestore = async () => {
     setSaveSuccessMsg('');
+    setSaveErrorMsg('');
     const errors = collectValidationErrors();
     if (errors.length > 0) {
       setValidationBanner(errors);
@@ -404,22 +420,40 @@ export function DaftarNikahPage() {
 
     setSaving(true);
     try {
-      const desaSlug = slugifyDesa(form.profilDesa.namaDesa || form.akadNikah.desaAkad);
+      const desaSlug = slugifyDesa(
+        form.profilDesa.namaDesa || form.akadNikah.desaAkad || 'Batealit',
+      ).slice(0, 60);
       const rolePengisi = profile?.role || 'umum';
       const sanitizedAkad = sanitizeAkadForRole(
         form.akadNikah,
         rolePengisi,
         editingRecord?.akadNikah?.namaPenghulu,
       );
-      const sanitizedForm: PendaftaranFormData = {
-        ...form,
-        akadNikah: sanitizedAkad,
-      };
-      const cleanModin = toTitleCase((sanitizedAkad.namaModin || '').trim());
+      const normalizedJam = normalizeJamAkad(sanitizedAkad.jamAkad) || '09:00';
+      const cleanAlamatAkad = sanitizedAkad.alamatAkad.trim().slice(0, 300);
+      const cleanDesaAkad = (
+        sanitizedAkad.desaAkad.trim() ||
+        form.profilDesa.namaDesa.trim() ||
+        'Batealit'
+      ).slice(0, 80);
+      const cleanSuami = toTitleCase(form.calonSuami.nama.trim()).slice(0, 120);
+      const cleanIstri = toTitleCase(form.calonIstri.nama.trim()).slice(0, 120);
+      const cleanWali = toTitleCase(form.waliNikah.nama.trim()).slice(0, 120);
+      const cleanModin = toTitleCase((sanitizedAkad.namaModin || '').trim()).slice(0, 120);
       const cleanPenghulu =
         rolePengisi === 'admin_kua'
-          ? toTitleCase((sanitizedAkad.namaPenghulu || '').trim())
+          ? (sanitizedAkad.namaPenghulu || '').trim().slice(0, 120)
           : '';
+
+      const sanitizedForm: PendaftaranFormData = {
+        ...form,
+        akadNikah: {
+          ...sanitizedAkad,
+          jamAkad: normalizedJam,
+          alamatAkad: cleanAlamatAkad,
+          desaAkad: cleanDesaAkad,
+        },
+      };
 
       if (isEditingExisting && editingRecord) {
         // Admin KUA editing existing registration submitted by umum, admin_desa, or admin_kua
@@ -431,16 +465,14 @@ export function DaftarNikahPage() {
 
         if (editingRecord.jadwalPublikId) {
           const baseJadwalUpdate = {
-            namaCalonSuami: toTitleCase(sanitizedForm.calonSuami.nama.trim()),
-            namaCalonIstri: toTitleCase(sanitizedForm.calonIstri.nama.trim()),
-            namaWali: toTitleCase(sanitizedForm.waliNikah.nama.trim()),
-            alamatAkad: sanitizedForm.akadNikah.alamatAkad.trim(),
-            desaAkad:
-              sanitizedForm.akadNikah.desaAkad.trim() ||
-              sanitizedForm.profilDesa.namaDesa,
+            namaCalonSuami: cleanSuami,
+            namaCalonIstri: cleanIstri,
+            namaWali: cleanWali,
+            alamatAkad: cleanAlamatAkad,
+            desaAkad: cleanDesaAkad,
             lokasiTipe: sanitizedForm.akadNikah.lokasiTipe,
             tanggalAkad: sanitizedForm.akadNikah.tanggalAkad,
-            jamAkad: sanitizedForm.akadNikah.jamAkad,
+            jamAkad: normalizedJam,
             updatedAt: serverTimestamp(),
           };
 
@@ -461,10 +493,17 @@ export function DaftarNikahPage() {
               } catch (err2) {
                 const code2 = (err2 as { code?: string })?.code || '';
                 if (code2 === 'permission-denied') {
-                  await updateDoc(
-                    doc(db, 'jadwal_publik', editingRecord.jadwalPublikId),
-                    baseJadwalUpdate,
-                  );
+                  try {
+                    await updateDoc(
+                      doc(db, 'jadwal_publik', editingRecord.jadwalPublikId),
+                      baseJadwalUpdate,
+                    );
+                  } catch (err3) {
+                    const code3 = (err3 as { code?: string })?.code || '';
+                    if (code3 !== 'permission-denied' && code3 !== 'not-found') {
+                      throw err3;
+                    }
+                  }
                 } else if (code2 !== 'not-found') {
                   throw err2;
                 }
@@ -474,11 +513,15 @@ export function DaftarNikahPage() {
             }
           }
 
-          await syncPenghuluAssignment({
-            jadwalId: editingRecord.jadwalPublikId,
-            namaPenghulu: cleanPenghulu,
-            uid: firebaseUser.uid,
-          });
+          try {
+            await syncPenghuluAssignment({
+              jadwalId: editingRecord.jadwalPublikId,
+              namaPenghulu: cleanPenghulu,
+              uid: firebaseUser.uid,
+            });
+          } catch {
+            // Non-blocking mirror sync
+          }
         }
 
         setSaveSuccessMsg(
@@ -512,20 +555,18 @@ export function DaftarNikahPage() {
 
         // Atomic write 2: Public calendar entry (strictly non-PII display fields)
         batch.set(jadwalRef, {
-          namaCalonSuami: toTitleCase(sanitizedForm.calonSuami.nama.trim()),
-          namaCalonIstri: toTitleCase(sanitizedForm.calonIstri.nama.trim()),
-          namaWali: toTitleCase(sanitizedForm.waliNikah.nama.trim()),
+          namaCalonSuami: cleanSuami,
+          namaCalonIstri: cleanIstri,
+          namaWali: cleanWali,
           ...(includeModinInPublic ? { namaModin: cleanModin } : {}),
           ...(includePenghuluInPublic && rolePengisi === 'admin_kua'
             ? { namaPenghulu: cleanPenghulu }
             : {}),
-          alamatAkad: sanitizedForm.akadNikah.alamatAkad.trim(),
-          desaAkad:
-            sanitizedForm.akadNikah.desaAkad.trim() ||
-            sanitizedForm.profilDesa.namaDesa,
+          alamatAkad: cleanAlamatAkad,
+          desaAkad: cleanDesaAkad,
           lokasiTipe: sanitizedForm.akadNikah.lokasiTipe,
           tanggalAkad: sanitizedForm.akadNikah.tanggalAkad,
-          jamAkad: sanitizedForm.akadNikah.jamAkad,
+          jamAkad: normalizedJam,
           sumber: 'form_online',
           pendaftaranId: pendaftaranRef.id,
           createdBy: firebaseUser.uid,
@@ -558,11 +599,15 @@ export function DaftarNikahPage() {
       }
 
       if (rolePengisi === 'admin_kua' && cleanPenghulu) {
-        await syncPenghuluAssignment({
-          jadwalId: jadwalRef.id,
-          namaPenghulu: cleanPenghulu,
-          uid: firebaseUser.uid,
-        });
+        try {
+          await syncPenghuluAssignment({
+            jadwalId: jadwalRef.id,
+            namaPenghulu: cleanPenghulu,
+            uid: firebaseUser.uid,
+          });
+        } catch {
+          // Non-blocking mirror sync
+        }
       }
 
       setSaveSuccessMsg(
@@ -570,37 +615,54 @@ export function DaftarNikahPage() {
       );
       setActiveStep(5);
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'pendaftaran_nikah+jadwal_publik');
+      const code = (error as { code?: string })?.code || '';
+      const msg = error instanceof Error ? error.message : String(error);
+      try {
+        handleFirestoreError(error, OperationType.WRITE, 'pendaftaran_nikah+jadwal_publik');
+      } catch {
+        // Structured FirestoreErrorInfo logged to console; render actionable UI recovery instead of losing form input
+      }
+      if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
+        setSaveErrorMsg(
+          'Izin penyimpanan ke database Firebase ditolak (Missing or insufficient permissions). Pastikan aturan firestore.rules terbaru sudah dipublikasikan di Firebase Console proyek kua-batealit-web. Data isian Anda tetap aman dan berkas F4 tetap dapat diunduh sebagai PDF/Word.',
+        );
+      } else {
+        setSaveErrorMsg(
+          `Gagal menyimpan pendaftaran ke database: ${msg}. Data formulir Anda tetap aman dan berkas F4 tetap dapat diunduh sebagai PDF/Word.`,
+        );
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDownloadPdf = () => {
-    const errors = collectValidationErrors();
-    if (errors.length > 0) {
-      setValidationBanner(errors);
-      return;
-    }
-    setValidationBanner([]);
+  const handleDownloadPdf = async () => {
+    setDownloadErrorMsg('');
     if (selectedDocs.length === 0) return;
-    exportSelectedDocumentsToPdf(
-      printAllContainerRef.current,
-      `Berkas Nikah ${form.calonSuami.nama} & ${form.calonIstri.nama} — KUA Batealit`,
-    );
+    setExportingPdf(true);
+    try {
+      await exportSelectedDocumentsToPdf(
+        printAllContainerRef.current,
+        `Berkas_Nikah_KUA_Batealit_${form.calonSuami.nama || 'Suami'}_${form.calonIstri.nama || 'Istri'}`,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setDownloadErrorMsg(`Gagal membuat file PDF F4: ${msg}`);
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   const handleDownloadWord = async () => {
-    const errors = collectValidationErrors();
-    if (errors.length > 0) {
-      setValidationBanner(errors);
-      return;
-    }
-    setValidationBanner([]);
+    setDownloadErrorMsg('');
     if (selectedDocs.length === 0) return;
     setExportingWord(true);
     try {
       await exportSelectedDocumentsToWord(form, selectedDocs, kuaProfile);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setDownloadErrorMsg(`Gagal membuat file Word (.docx): ${msg}`);
     } finally {
       setExportingWord(false);
     }
@@ -739,6 +801,24 @@ export function DaftarNikahPage() {
               <li key={i}>{err}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {saveErrorMsg && (
+        <div
+          role="alert"
+          className="bg-red-50 border border-red-200 rounded-xl p-4 flex items-start gap-3 text-sm text-red-900 no-print"
+        >
+          <AlertCircle className="w-5 h-5 text-red-700 shrink-0 mt-0.5" />
+          <div className="space-y-1.5">
+            <p className="font-semibold">{saveErrorMsg}</p>
+            <Link
+              to="/panduan-deploy"
+              className="inline-block text-xs font-semibold text-red-800 underline hover:text-red-950"
+            >
+              Buka Panduan &amp; Salin firestore.rules Terbaru →
+            </Link>
+          </div>
         </div>
       )}
 
@@ -2059,12 +2139,12 @@ export function DaftarNikahPage() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    disabled={selectedDocs.length === 0}
+                    disabled={selectedDocs.length === 0 || exportingPdf}
                     onClick={handleDownloadPdf}
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-50"
                   >
                     <Printer className="w-4 h-4 text-red-600" />
-                    Download PDF (F4)
+                    {exportingPdf ? 'Menyusun PDF...' : 'Download PDF (F4)'}
                   </button>
                   <button
                     type="button"
@@ -2073,9 +2153,15 @@ export function DaftarNikahPage() {
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-50"
                   >
                     <FileDown className="w-4 h-4 text-blue-700" />
-                    {exportingWord ? 'Menyusun...' : 'Download Word (.docx)'}
+                    {exportingWord ? 'Menyusun Word...' : 'Download Word (.docx)'}
                   </button>
                 </div>
+
+                {downloadErrorMsg && (
+                  <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5">
+                    {downloadErrorMsg}
+                  </p>
+                )}
 
                 <p className="text-[11px] text-slate-500 leading-relaxed">
                   Spesifikasi cetak: Kertas F4 (210 × 330 mm), Font Times New Roman 12 pt,

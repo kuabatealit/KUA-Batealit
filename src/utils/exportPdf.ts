@@ -1,134 +1,155 @@
+import html2canvas from 'html2canvas-pro';
+import { jsPDF } from 'jspdf';
+
+const F4_WIDTH_MM = 210;
+const F4_HEIGHT_MM = 330;
+
+function sanitizePdfFilename(rawTitle: string): string {
+  const cleaned = rawTitle
+    .replace(/[^a-zA-Z0-9\s_-]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, '_')
+    .slice(0, 120);
+  return `${cleaned || 'Berkas_Nikah_KUA_Batealit'}.pdf`;
+}
+
+async function waitForImagesLoaded(root: HTMLElement): Promise<void> {
+  const images = Array.from(root.querySelectorAll('img'));
+  if (images.length === 0) return;
+
+  await Promise.all(
+    images.map(
+      (img) =>
+        new Promise<void>((resolve) => {
+          if (img.complete && img.naturalWidth > 0) {
+            resolve();
+            return;
+          }
+          const timer = window.setTimeout(resolve, 3500);
+          const done = () => {
+            window.clearTimeout(timer);
+            resolve();
+          };
+          img.addEventListener('load', done, { once: true });
+          img.addEventListener('error', done, { once: true });
+        }),
+    ),
+  );
+}
+
 /**
- * Exports checked F4 official KUA documents to PDF via an isolated hidden print iframe
- * with strict @page { size: 210mm 330mm; margin: 16mm 25mm; } and Times New Roman 12pt.
- * Avoids window.open() so it works cleanly inside embedded iframe previews.
+ * Generates and directly downloads an F4 (210mm x 330mm) PDF file matching the
+ * rendered F4 preview pages 1:1. Works reliably inside embedded iframes and across
+ * desktop/mobile browsers without relying on window.open() or blocked print dialogs.
  */
-export function exportSelectedDocumentsToPdf(containerEl: HTMLElement | null, filenameTitle: string): void {
-  if (!containerEl) return;
-
-  const iframe = document.createElement('iframe');
-  iframe.style.position = 'fixed';
-  iframe.style.right = '0';
-  iframe.style.bottom = '0';
-  iframe.style.width = '0';
-  iframe.style.height = '0';
-  iframe.style.border = '0';
-  iframe.setAttribute('aria-hidden', 'true');
-  document.body.appendChild(iframe);
-
-  const doc = iframe.contentWindow?.document;
-  if (!doc) {
-    document.body.removeChild(iframe);
-    return;
+export async function exportSelectedDocumentsToPdf(
+  containerEl: HTMLElement | null,
+  filenameTitle: string,
+): Promise<void> {
+  if (!containerEl) {
+    throw new Error('Kontainer dokumen pratinjau tidak ditemukan.');
   }
 
-  const origin = window.location.origin;
+  const pageNodes = Array.from(
+    containerEl.querySelectorAll<HTMLElement>('.f4-paper'),
+  );
+  if (pageNodes.length === 0) {
+    throw new Error('Tidak ada dokumen yang dipilih untuk diunduh sebagai PDF.');
+  }
 
-  doc.open();
-  doc.write(`<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <base href="${origin}/" />
-  <title>${filenameTitle}</title>
-  <style>
-    @page {
-      size: 210mm 330mm;
-      margin: 16mm 25mm 16mm 25mm;
-    }
-    * {
-      box-sizing: border-box;
-    }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: #ffffff;
-      color: #000000;
-      font-family: "Times New Roman", Times, serif;
-      font-size: 12pt;
-      line-height: 1.36;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
-    }
-    .f4-print-page {
-      width: 100%;
-      padding: 0;
-      margin: 0;
-      page-break-after: always;
-      break-after: page;
-    }
-    .f4-print-page:last-child {
-      page-break-after: auto;
-      break-after: auto;
-    }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-family: "Times New Roman", Times, serif;
-      font-size: 12pt;
-    }
-    td {
-      vertical-align: top;
-      padding-top: 1.5pt;
-      padding-bottom: 1.5pt;
-    }
-    .text-center { text-align: center; }
-    .text-right { text-align: right; }
-    .text-left { text-align: left; }
-    .text-justify { text-align: justify; }
-    .font-bold { font-weight: 700; }
-    .italic { font-style: italic; }
-    .underline { text-decoration: underline; }
-    .uppercase { text-transform: uppercase; }
-    .kop-divider {
-      border-top: 2.5pt solid #000;
-      border-bottom: 0.75pt solid #000;
-      height: 4pt;
-      margin-top: 4pt;
-      margin-bottom: 10pt;
-    }
-    .materai-box {
-      border: 0.75pt solid #000;
-      width: 68pt;
-      height: 36pt;
-      display: inline-flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      font-size: 8.5pt;
-      line-height: 1.15;
-      margin: 4pt 0;
-    }
-    .header-meta {
-      font-size: 10pt;
-      line-height: 1.25;
-      text-align: right;
-    }
-    .footnote {
-      font-size: 10pt;
-      margin-top: 10pt;
-    }
-  </style>
-</head>
-<body>
-  ${containerEl.innerHTML}
-</body>
-</html>`);
-  doc.close();
+  // Mount an offscreen visible-layout staging host so display:none parent does not collapse geometry
+  const stage = document.createElement('div');
+  stage.setAttribute('aria-hidden', 'true');
+  stage.style.position = 'fixed';
+  stage.style.left = '-100000px';
+  stage.style.top = '0';
+  stage.style.width = `${F4_WIDTH_MM}mm`;
+  stage.style.backgroundColor = '#ffffff';
+  stage.style.pointerEvents = 'none';
+  stage.style.zIndex = '-1';
+  document.body.appendChild(stage);
 
-  const triggerPrint = () => {
-    try {
-      iframe.contentWindow?.focus();
-      iframe.contentWindow?.print();
-    } finally {
-      setTimeout(() => {
-        if (iframe.parentNode) {
-          iframe.parentNode.removeChild(iframe);
-        }
-      }, 1500);
+  try {
+    if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+      await document.fonts.ready;
     }
-  };
 
-  // Give images (e.g. Kabupaten Jepara kop emblem) a moment to load
-  setTimeout(triggerPrint, 350);
+    const pdf = new jsPDF({
+      orientation: 'portrait',
+      unit: 'mm',
+      format: [F4_WIDTH_MM, F4_HEIGHT_MM],
+      compress: true,
+    });
+
+    for (let i = 0; i < pageNodes.length; i += 1) {
+      stage.innerHTML = '';
+      const clone = pageNodes[i].cloneNode(true) as HTMLElement;
+      clone.style.width = `${F4_WIDTH_MM}mm`;
+      clone.style.minHeight = `${F4_HEIGHT_MM}mm`;
+      clone.style.margin = '0';
+      clone.style.boxShadow = 'none';
+      clone.style.border = 'none';
+      clone.style.backgroundColor = '#ffffff';
+      clone.style.color = '#000000';
+      clone.style.transform = 'none';
+      stage.appendChild(clone);
+
+      await waitForImagesLoaded(clone);
+
+      // Give browser a single paint frame for exact table/image layout
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+
+      const canvas = await html2canvas(clone, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+        width: clone.scrollWidth,
+        height: clone.scrollHeight,
+        windowWidth: clone.scrollWidth,
+        windowHeight: clone.scrollHeight,
+      });
+
+      const imgData = canvas.toDataURL('image/jpeg', 0.94);
+      const renderedHeightMm = (canvas.height * F4_WIDTH_MM) / canvas.width;
+
+      if (i > 0) {
+        pdf.addPage([F4_WIDTH_MM, F4_HEIGHT_MM], 'portrait');
+      }
+
+      if (renderedHeightMm <= F4_HEIGHT_MM + 0.5) {
+        pdf.addImage(
+          imgData,
+          'JPEG',
+          0,
+          0,
+          F4_WIDTH_MM,
+          Math.min(renderedHeightMm, F4_HEIGHT_MM),
+          undefined,
+          'FAST',
+        );
+      } else {
+        // Proportionally fit slight overflow cleanly on 1 F4 sheet so signatures never get clipped
+        const fitScale = F4_HEIGHT_MM / renderedHeightMm;
+        const fitWidth = F4_WIDTH_MM * fitScale;
+        const offsetX = (F4_WIDTH_MM - fitWidth) / 2;
+        pdf.addImage(
+          imgData,
+          'JPEG',
+          offsetX,
+          0,
+          fitWidth,
+          F4_HEIGHT_MM,
+          undefined,
+          'FAST',
+        );
+      }
+    }
+
+    pdf.save(sanitizePdfFilename(filenameTitle));
+  } finally {
+    if (stage.parentNode) {
+      stage.parentNode.removeChild(stage);
+    }
+  }
 }

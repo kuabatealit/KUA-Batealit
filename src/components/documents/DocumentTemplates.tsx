@@ -278,7 +278,7 @@ function ModelN2View({
         Bersama ini kami sampaikan surat-surat yang diperlukan untuk diperiksa sebagai berikut:
       </p>
 
-      <ol style={{ margin: '0 0 14pt 20pt', padding: 0, lineHeight: 1.55 }}>
+      <ol style={{ margin: '0 0 14pt 20pt', padding: 0, lineHeight: 1.55, listStyleType: 'decimal' }}>
         <li>Surat Pengantar nikah dari Desa/Kelurahan</li>
         <li>Persetujuan Calon Mempelai</li>
         <li>Fotokopi KTP</li>
@@ -305,7 +305,17 @@ function ModelN2View({
                   ? `Kepala KUA / PPN LN ${tujuanKuaManual || '........................'}`
                   : 'Kepala KUA / PPN LN'}
               </div>
-              <div style={{ height: '52pt' }} />
+            </td>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
+              <div>Wassalam,</div>
+              <div>Pemohon</div>
+            </td>
+          </tr>
+          <tr>
+            <td colSpan={2} style={{ height: '52pt', padding: 0 }} />
+          </tr>
+          <tr>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               {namaKepalaKua ? (
                 <>
                   <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
@@ -322,10 +332,6 @@ function ModelN2View({
               )}
             </td>
             <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
-              <div>Wassalam,</div>
-              <div>Pemohon</div>
-              <div>&nbsp;</div>
-              <div style={{ height: '52pt' }} />
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(pemohonNama)}
               </div>
@@ -609,39 +615,55 @@ function SuratPernyataanStatusView({
       <table style={{ width: '100%' }}>
         <tbody>
           <tr>
-            <td style={{ width: '50%', textAlign: 'center' }}>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>&nbsp;</div>
               <div>Mengetahui:</div>
               <div>Petinggi / Kepala Desa / Lurah {profilDesa.namaDesa}</div>
-              <div style={{ height: '62pt' }} />
-              <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
-                {val(profilDesa.namaPetinggi)}
-              </div>
             </td>
-            <td style={{ width: '50%', textAlign: 'center' }}>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>
                 {profilDesa.namaDesa}, {formatTanggalIndonesia(profilDesa.tanggalSurat)}
               </div>
               <div>Yang menyatakan,</div>
-              <div style={{ margin: '10pt auto', display: 'flex', justifyContent: 'center' }}>
-                <div
-                  className="materai-box"
-                  style={{
-                    border: '0.75pt solid #000',
-                    width: '68pt',
-                    height: '36pt',
-                    display: 'inline-flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '8.5pt',
-                  }}
-                >
-                  <span>Materai</span>
-                  <span>10.000</span>
-                </div>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ width: '50%', height: '62pt', padding: 0 }} />
+            <td
+              style={{
+                width: '50%',
+                height: '62pt',
+                textAlign: 'center',
+                verticalAlign: 'middle',
+                padding: '6pt 0',
+              }}
+            >
+              <div
+                className="materai-box"
+                style={{
+                  border: '0.75pt solid #000',
+                  width: '68pt',
+                  height: '36pt',
+                  margin: '0 auto',
+                  display: 'inline-flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '8.5pt',
+                }}
+              >
+                <span>Materai</span>
+                <span>10.000</span>
               </div>
-              <div style={{ height: '14pt' }} />
+            </td>
+          </tr>
+          <tr>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
+              <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                {val(profilDesa.namaPetinggi)}
+              </div>
+            </td>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(catin.nama)}
               </div>
@@ -776,20 +798,27 @@ function SuratKeteranganWaliView({ form }: { form: PendaftaranFormData }) {
       <table style={{ width: '100%' }}>
         <tbody>
           <tr>
-            <td style={{ width: '50%', textAlign: 'center' }}>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>&nbsp;</div>
               <div>Yang Menjadi Wali,</div>
-              <div style={{ height: '56pt' }} />
-              <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
-                {val(waliNikah.nama)}
-              </div>
             </td>
-            <td style={{ width: '50%', textAlign: 'center' }}>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>
                 {profilDesa.namaDesa}, {formatTanggalIndonesia(profilDesa.tanggalSurat)}
               </div>
               <div>Mengetahui / Petinggi {profilDesa.namaDesa}</div>
-              <div style={{ height: '56pt' }} />
+            </td>
+          </tr>
+          <tr>
+            <td colSpan={2} style={{ height: '56pt', padding: 0 }} />
+          </tr>
+          <tr>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
+              <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                {val(waliNikah.nama)}
+              </div>
+            </td>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(profilDesa.namaPetinggi)}
               </div>
@@ -867,41 +896,59 @@ function SptjmView({ form }: { form: PendaftaranFormData }) {
       <table style={{ width: '100%' }}>
         <tbody>
           <tr>
-            <td style={{ width: '33%', textAlign: 'center' }}>
+            <td style={{ width: '33%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>Calon Suami</div>
-              <div style={{ margin: '8pt auto', display: 'flex', justifyContent: 'center' }}>
-                <div
-                  className="materai-box"
-                  style={{
-                    border: '0.75pt solid #000',
-                    width: '64pt',
-                    height: '32pt',
-                    display: 'inline-flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '8pt',
-                  }}
-                >
-                  <span>Materai</span>
-                  <span>10.000</span>
-                </div>
+            </td>
+            <td style={{ width: '33%', textAlign: 'center', verticalAlign: 'top' }}>
+              <div>Calon Istri</div>
+            </td>
+            <td style={{ width: '34%', textAlign: 'center', verticalAlign: 'top' }}>
+              <div>Wali Nikah</div>
+            </td>
+          </tr>
+          <tr>
+            <td
+              style={{
+                width: '33%',
+                height: '58pt',
+                textAlign: 'center',
+                verticalAlign: 'middle',
+                padding: '6pt 0',
+              }}
+            >
+              <div
+                className="materai-box"
+                style={{
+                  border: '0.75pt solid #000',
+                  width: '64pt',
+                  height: '32pt',
+                  margin: '0 auto',
+                  display: 'inline-flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '8pt',
+                }}
+              >
+                <span>Materai</span>
+                <span>10.000</span>
               </div>
-              <div style={{ height: '14pt' }} />
+            </td>
+            <td style={{ width: '33%', height: '58pt', padding: 0 }} />
+            <td style={{ width: '34%', height: '58pt', padding: 0 }} />
+          </tr>
+          <tr>
+            <td style={{ width: '33%', textAlign: 'center', verticalAlign: 'top' }}>
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(calonSuami.nama)}
               </div>
             </td>
-            <td style={{ width: '33%', textAlign: 'center' }}>
-              <div>Calon Istri</div>
-              <div style={{ height: '62pt' }} />
+            <td style={{ width: '33%', textAlign: 'center', verticalAlign: 'top' }}>
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(calonIstri.nama)}
               </div>
             </td>
-            <td style={{ width: '34%', textAlign: 'center' }}>
-              <div>Wali Nikah</div>
-              <div style={{ height: '62pt' }} />
+            <td style={{ width: '34%', textAlign: 'center', verticalAlign: 'top' }}>
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(waliNikah.nama)}
               </div>
@@ -967,34 +1014,50 @@ function SuratKuasaView({ form }: { form: PendaftaranFormData }) {
       <table style={{ width: '100%' }}>
         <tbody>
           <tr>
-            <td style={{ width: '50%', textAlign: 'center' }}>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>Pihak Kedua / Penerima Kuasa,</div>
-              <div style={{ height: '66pt' }} />
+            </td>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
+              <div>Pihak Pertama / Pemberi Kuasa,</div>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ width: '50%', height: '62pt', padding: 0 }} />
+            <td
+              style={{
+                width: '50%',
+                height: '62pt',
+                textAlign: 'center',
+                verticalAlign: 'middle',
+                padding: '6pt 0',
+              }}
+            >
+              <div
+                className="materai-box"
+                style={{
+                  border: '0.75pt solid #000',
+                  width: '68pt',
+                  height: '36pt',
+                  margin: '0 auto',
+                  display: 'inline-flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '8.5pt',
+                }}
+              >
+                <span>Materai</span>
+                <span>10.000</span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(suratKuasa.penerimaNama)}
               </div>
             </td>
-            <td style={{ width: '50%', textAlign: 'center' }}>
-              <div>Pihak Pertama / Pemberi Kuasa,</div>
-              <div style={{ margin: '10pt auto', display: 'flex', justifyContent: 'center' }}>
-                <div
-                  className="materai-box"
-                  style={{
-                    border: '0.75pt solid #000',
-                    width: '68pt',
-                    height: '36pt',
-                    display: 'inline-flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '8.5pt',
-                  }}
-                >
-                  <span>Materai</span>
-                  <span>10.000</span>
-                </div>
-              </div>
-              <div style={{ height: '14pt' }} />
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(pemberiNama)}
               </div>
@@ -1309,32 +1372,48 @@ function SuratPermohonanWaliHakimView({
             <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div>Mengetahui,</div>
               <div>Petinggi / Kepala Desa {profilDesa.namaDesa}</div>
-              <div style={{ height: '62pt' }} />
+            </td>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
+              <div>Hormat saya / Pemohon,</div>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ width: '50%', height: '60pt', padding: 0 }} />
+            <td
+              style={{
+                width: '50%',
+                height: '60pt',
+                textAlign: 'center',
+                verticalAlign: 'middle',
+                padding: '6pt 0',
+              }}
+            >
+              <div
+                className="materai-box"
+                style={{
+                  border: '0.75pt solid #000',
+                  width: '66pt',
+                  height: '34pt',
+                  margin: '0 auto',
+                  display: 'inline-flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '8.5pt',
+                }}
+              >
+                <span>Materai</span>
+                <span>10.000</span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(profilDesa.namaPetinggi)}
               </div>
             </td>
             <td style={{ width: '50%', textAlign: 'center', verticalAlign: 'top' }}>
-              <div>Hormat saya / Pemohon,</div>
-              <div style={{ margin: '8pt auto', display: 'flex', justifyContent: 'center' }}>
-                <div
-                  className="materai-box"
-                  style={{
-                    border: '0.75pt solid #000',
-                    width: '66pt',
-                    height: '34pt',
-                    display: 'inline-flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '8.5pt',
-                  }}
-                >
-                  <span>Materai</span>
-                  <span>10.000</span>
-                </div>
-              </div>
-              <div style={{ height: '12pt' }} />
               <div style={{ fontWeight: 700, textDecoration: 'underline' }}>
                 {val(calonIstri.nama)}
               </div>

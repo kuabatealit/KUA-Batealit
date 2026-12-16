@@ -3,7 +3,7 @@
 @layer base {
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-    background-color: #F8FAFC;
+    background-color: #F4F7F5;
     color: #0F172A;
   }
 
@@ -45,6 +45,11 @@
   vertical-align: top;
   padding-top: 1.5pt;
   padding-bottom: 1.5pt;
+}
+
+.f4-paper ol {
+  list-style-type: decimal;
+  list-style-position: outside;
 }
 
 @media print {

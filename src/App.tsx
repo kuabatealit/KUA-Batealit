@@ -16,6 +16,7 @@ import { AdminPendaftaranPage } from './pages/AdminPendaftaranPage';
 import { AdminDesaManagePage } from './pages/AdminDesaManagePage';
 import { ProfilKuaPage } from './pages/ProfilKuaPage';
 import { PanduanDeployPage } from './pages/PanduanDeployPage';
+import { StandarPelayananPage } from './pages/StandarPelayananPage';
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
             <Routes>
               {/* Public Access (No Login Required) */}
               <Route path="/" element={<DashboardPage />} />
+              <Route path="/standar-pelayanan" element={<StandarPelayananPage />} />
               <Route path="/kalkulator" element={<CalculatorPage />} />
               <Route path="/masuk" element={<LoginPage />} />
               <Route path="/panduan-deploy" element={<PanduanDeployPage />} />

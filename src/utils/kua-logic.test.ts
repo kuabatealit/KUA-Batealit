@@ -1,7 +1,11 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Packer } from 'docx';
 import {
   buildMasterPenghuluDocId,
   composeAlamatLengkap,
@@ -9,9 +13,11 @@ import {
   emailToRegistryId,
   encodeKuaAlamatAndNip,
   formatPenghuluLabel,
+  isValidIsoDateString,
   jadwalIdToPenghuluDocId,
   MASTER_PENGHULU_DOC_PREFIX,
   mergePenghuluOptions,
+  normalizeJamAkad,
   sanitizeAkadForRole,
   sanitizeNik,
   sanitizePhone,
@@ -29,7 +35,16 @@ import {
 import { createInitialPendaftaranForm } from './formDefaults';
 import { buildIllustrativeSchedules } from '../lib/demo-seed';
 import { DocumentTemplateRenderer } from '../components/documents/DocumentTemplates';
+import { buildWordDocument } from './exportWord';
 import { DOC_TEMPLATES } from '../types/kua';
+import {
+  DELAPAN_FUNGSI_KUA_DIKTUM_KESATU,
+  filterStandarPelayanan,
+  FUNGSI_KUA_LIST,
+  REGULASI_SP_KUA,
+  SALURAN_PENGADUAN_KUA,
+  STANDAR_PELAYANAN_KUA,
+} from '../data/standarPelayananKua';
 
 test('toTitleCase capitalizes each word while preserving standard Indonesian acronyms', () => {
   assert.equal(
@@ -268,6 +283,7 @@ test('Rekomendasi Nikah Model N2 supports manual KUA / PPN LN input and dotted b
   assert.ok(!htmlBlank.includes('NIP. 19750512'));
   assert.ok(htmlBlank.includes('NO HP CATIN LAKI-LAKI'));
   assert.ok(htmlBlank.includes('NO HP CATIN PEREMPUAN'));
+  assert.ok(htmlBlank.includes('list-style-type:decimal'));
 
   // Case 2: Filled manually with destination KUA + pemohonSide = istri
   const htmlManual = renderToStaticMarkup(
@@ -417,5 +433,170 @@ test('Optional Wali Hakim templates render official Kabupaten Jepara kop and Kep
   assert.ok(htmlPermohonan.includes('Materai'));
   assert.ok(htmlPermohonan.includes('Siti Aminah'));
 });
+
+test('normalizeJamAkad and isValidIsoDateString enforce strict Firestore rules formatting', () => {
+  assert.equal(normalizeJamAkad('9:5'), '09:05');
+  assert.equal(normalizeJamAkad('09:00:00'), '09:00');
+  assert.equal(normalizeJamAkad('14.30'), '14:30');
+  assert.equal(normalizeJamAkad('23:59'), '23:59');
+  assert.equal(normalizeJamAkad('25:99'), '');
+  assert.equal(normalizeJamAkad(''), '');
+
+  assert.equal(isValidIsoDateString('2026-12-14'), true);
+  assert.equal(isValidIsoDateString('2024-02-29'), true);
+  assert.equal(isValidIsoDateString('2026-02-30'), false);
+  assert.equal(isValidIsoDateString('14-12-2026'), false);
+  assert.equal(isValidIsoDateString(''), false);
+});
+
+function extractZipEntryText(zipBuf: Buffer, entryName: string): string {
+  // Locate End of Central Directory (EOCD) signature 0x06054b50
+  let eocdOffset = -1;
+  for (let i = zipBuf.length - 22; i >= Math.max(0, zipBuf.length - 65557); i -= 1) {
+    if (zipBuf.readUInt32LE(i) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) {
+    throw new Error('EOCD not found in ZIP');
+  }
+  const cdTotalEntries = zipBuf.readUInt16LE(eocdOffset + 10);
+  let cdOffset = zipBuf.readUInt32LE(eocdOffset + 16);
+
+  for (let i = 0; i < cdTotalEntries; i += 1) {
+    if (zipBuf.readUInt32LE(cdOffset) !== 0x02014b50) break;
+    const compression = zipBuf.readUInt16LE(cdOffset + 10);
+    const compressedSize = zipBuf.readUInt32LE(cdOffset + 20);
+    const nameLen = zipBuf.readUInt16LE(cdOffset + 28);
+    const extraLen = zipBuf.readUInt16LE(cdOffset + 30);
+    const commentLen = zipBuf.readUInt16LE(cdOffset + 32);
+    const localHeaderOffset = zipBuf.readUInt32LE(cdOffset + 42);
+    const name = zipBuf.subarray(cdOffset + 46, cdOffset + 46 + nameLen).toString('utf8');
+
+    if (name === entryName) {
+      const localNameLen = zipBuf.readUInt16LE(localHeaderOffset + 26);
+      const localExtraLen = zipBuf.readUInt16LE(localHeaderOffset + 28);
+      const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+      const slice = zipBuf.subarray(dataStart, dataStart + compressedSize);
+      const raw = compression === 8 ? zlib.inflateRawSync(slice) : slice;
+      return raw.toString('utf8');
+    }
+
+    cdOffset += 46 + nameLen + extraLen + commentLen;
+  }
+  throw new Error(`ZIP entry ${entryName} not found`);
+}
+
+test('buildWordDocument generates exact F4 (210x330mm) .docx XML matching preview templates', async () => {
+  const form = createInitialPendaftaranForm();
+  form.calonSuami.nama = 'Ahmad Fauzi';
+  form.calonSuami.nik = '3320080101980001';
+  form.calonSuami.noHp = '081234567890';
+  form.calonIstri.nama = 'Siti Aminah';
+  form.calonIstri.nik = '3320080505990002';
+  form.calonIstri.noHp = '085678901234';
+  form.pernyataanBedaData.aktif = true;
+  form.pernyataanBedaData.pilihanField = 'Nama Ayah';
+  form.pernyataanBedaData.dokumenAcuan = 'Kartu Keluarga';
+  form.pernyataanBedaData.nilaiYangDipilih = 'H. Sutrisno';
+  form.waliNikah.waliHakimAktif = true;
+  form.waliNikah.sebabWaliHakim = 'tidak mempunyai wali nasab sama sekali';
+
+  const logoPath = path.resolve(
+    process.cwd(),
+    'public/assets/aistudio/GKL10_Logo_Kabupaten_Jepara_-_Koleksilogo.com_44836cd8.png',
+  );
+  const logoBytes = new Uint8Array(fs.readFileSync(logoPath));
+
+  const allKeys = DOC_TEMPLATES.map((d) => d.key);
+  const doc = buildWordDocument(
+    form,
+    allKeys,
+    {
+      namaKepalaKua: 'H. Moh. Rotib, S.Ag.',
+      nipKepalaKua: '19750512 200003 1 002',
+      alamatKantorKua: 'Jl. Raya Batealit KM 8, Jepara',
+    },
+    undefined,
+    logoBytes,
+  );
+
+  const buf = await Packer.toBuffer(doc);
+  assert.ok(buf.length > 10000);
+
+  const xml = extractZipEntryText(buf, 'word/document.xml');
+
+  // Verify exact F4 page size (210mm x 330mm = 11906 x 18709 twips) & 2.5cm L/R margins across all 12 sections
+  const pgSzMatches = xml.match(/w:pgSz w:w="11906" w:h="18709"/g) || [];
+  assert.equal(pgSzMatches.length, allKeys.length);
+
+  const pgMarMatches = xml.match(/w:pgMar[^>]*w:right="1417"[^>]*w:left="1417"/g) || [];
+  assert.equal(pgMarMatches.length, allKeys.length);
+
+  // Verify fixed table layouts and zero percentage tables that scramble Word columns
+  assert.ok(xml.includes('w:tblLayout w:type="fixed"'));
+  assert.ok(!xml.includes('w:type="pct"'));
+
+  // Verify Model N1 single-line label width (3960 twips = 198pt) and Model N2 NO HP + Perihal
+  assert.ok(xml.includes('w:gridCol w:w="3960"'));
+  assert.ok(xml.includes('KANTOR DESA/KELURAHAN'));
+  assert.ok(xml.includes('NO HP CATIN LAKI-LAKI'));
+  assert.ok(xml.includes('NO HP CATIN PEREMPUAN'));
+  assert.ok(xml.includes('Perihal : Permohonan Kehendak Nikah'));
+
+  // Verify Materai box, Kabupaten Jepara kop, Wali Hakim, 3-row signature height lock, and strikethrough on Beda Data
+  assert.ok(xml.includes('PEMERINTAH KABUPATEN JEPARA'));
+  assert.ok(xml.includes('SURAT KETERANGAN WALI HAKIM'));
+  assert.ok(xml.includes('SURAT PERMOHONAN MENJADI WALI HAKIM'));
+  assert.ok(xml.includes('Materai'));
+  assert.ok(xml.includes('<w:trHeight w:val="1120"'));
+  assert.ok(xml.includes('<w:strike/>'));
+  // Ensure blank signature spacer cells do not inject stray literal "-" runs
+  assert.ok(!xml.includes('<w:t>-</w:t>'));
+});
+
+test('Standar Pelayanan KUA implements Kepdirjen Bimas Islam No. 888 Tahun 2026 completely', () => {
+  assert.equal(DELAPAN_FUNGSI_KUA_DIKTUM_KESATU.length, 8);
+  assert.equal(FUNGSI_KUA_LIST.length, 7);
+  assert.equal(STANDAR_PELAYANAN_KUA.length, 28);
+  assert.ok(REGULASI_SP_KUA.nomor.includes('888 Tahun 2026'));
+  assert.equal('maklumatPelayanan' in REGULASI_SP_KUA, false);
+  assert.equal('kompensasiPelayanan' in REGULASI_SP_KUA, false);
+  assert.equal(SALURAN_PENGADUAN_KUA.whatsappCenter, '+62 811-8010-3146');
+
+  // Verify the PDF file exists at the public asset path referenced by REGULASI_SP_KUA.pdfPath
+  const relPdf = REGULASI_SP_KUA.pdfPath.replace(/^\//, '');
+  assert.equal(fs.existsSync(path.resolve(process.cwd(), 'public', relPdf)), true);
+
+  // Verify distribution across Fungsi A-G (11, 3, 4, 2, 2, 3, 3)
+  assert.equal(filterStandarPelayanan('A', '').length, 11);
+  assert.equal(filterStandarPelayanan('B', '').length, 3);
+  assert.equal(filterStandarPelayanan('C', '').length, 4);
+  assert.equal(filterStandarPelayanan('D', '').length, 2);
+  assert.equal(filterStandarPelayanan('E', '').length, 2);
+  assert.equal(filterStandarPelayanan('F', '').length, 3);
+  assert.equal(filterStandarPelayanan('G', '').length, 3);
+
+  // Verify every service has all required fields & deep links for Rekomendasi and Kehendak Nikah
+  for (const item of STANDAR_PELAYANAN_KUA) {
+    assert.ok(item.persyaratan.length > 0 && item.persyaratan.some((g) => g.items.length > 0));
+    assert.ok(item.prosedur.length >= 3);
+    assert.ok(item.jangkaWaktu.length > 0);
+    assert.ok(item.biaya.length > 0);
+    assert.ok(item.produk.length > 0);
+    assert.ok(item.komponen.dasarHukum.length > 0);
+    assert.ok(item.komponen.saranaPrasarana.length > 0);
+    assert.ok(item.komponen.kompetensiPelaksana.length > 0);
+  }
+
+  const rekom = filterStandarPelayanan('A', 'Penerbitan Surat Rekomendasi Nikah');
+  assert.equal(rekom.length, 1);
+  assert.equal(rekom[0].halamanTerkait?.to, '/rekomendasi-nikah');
+
+  const wakaf = filterStandarPelayanan('SEMUA', 'wakaf');
+  assert.ok(wakaf.length >= 3);
+});
+
 
 

@@ -34,6 +34,7 @@ import {
   formatHariTanggalIndonesia,
   formatPenghuluLabel,
   mergePenghuluOptions,
+  normalizeJamAkad,
   toIsoDateLocal,
   toTitleCase,
 } from '../utils/formatters';
@@ -119,22 +120,23 @@ export function AdminJadwalPage() {
     setSaving(true);
     setFeedback('');
 
-    const cleanSuami = toTitleCase(namaCalonSuami.trim());
-    const cleanIstri = toTitleCase(namaCalonIstri.trim());
-    const cleanWali = toTitleCase(namaWali.trim());
-    const cleanModin = toTitleCase(namaModin.trim());
-    const cleanPenghulu = namaPenghulu.trim();
-    const cleanAlamat = toTitleCase(alamatAkad.trim());
+    const cleanSuami = toTitleCase(namaCalonSuami.trim()).slice(0, 120);
+    const cleanIstri = toTitleCase(namaCalonIstri.trim()).slice(0, 120);
+    const cleanWali = toTitleCase(namaWali.trim()).slice(0, 120);
+    const cleanModin = toTitleCase(namaModin.trim()).slice(0, 120);
+    const cleanPenghulu = namaPenghulu.trim().slice(0, 120);
+    const cleanAlamat = toTitleCase(alamatAkad.trim()).slice(0, 300);
+    const cleanJam = normalizeJamAkad(jamAkad) || '09:00';
 
     const baseJadwalFields = {
       namaCalonSuami: cleanSuami,
       namaCalonIstri: cleanIstri,
       namaWali: cleanWali,
       alamatAkad: cleanAlamat,
-      desaAkad,
+      desaAkad: desaAkad.slice(0, 80),
       lokasiTipe,
       tanggalAkad,
-      jamAkad,
+      jamAkad: cleanJam,
       updatedAt: serverTimestamp(),
     };
 
@@ -167,11 +169,15 @@ export function AdminJadwalPage() {
           }
         }
 
-        await syncPenghuluAssignment({
-          jadwalId: editingId,
-          namaPenghulu: cleanPenghulu,
-          uid: firebaseUser.uid,
-        });
+        try {
+          await syncPenghuluAssignment({
+            jadwalId: editingId,
+            namaPenghulu: cleanPenghulu,
+            uid: firebaseUser.uid,
+          });
+        } catch {
+          // Non-blocking mirror sync
+        }
 
         const noteRef = doc(db, 'jadwal_catatan_internal', editingId);
         if (catatanInternal.trim()) {
@@ -239,11 +245,15 @@ export function AdminJadwalPage() {
         }
 
         if (cleanPenghulu) {
-          await syncPenghuluAssignment({
-            jadwalId: jadwalRef.id,
-            namaPenghulu: cleanPenghulu,
-            uid: firebaseUser.uid,
-          });
+          try {
+            await syncPenghuluAssignment({
+              jadwalId: jadwalRef.id,
+              namaPenghulu: cleanPenghulu,
+              uid: firebaseUser.uid,
+            });
+          } catch {
+            // Non-blocking mirror sync
+          }
         }
         setFeedback('Jadwal manual loket KUA berhasil ditambahkan ke Kalender Publik.');
       }

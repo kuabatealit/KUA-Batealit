@@ -96,18 +96,27 @@ export function AdminPendaftaranPage() {
   const handleSavePenghulu = async (rec: PendaftaranNikahRecord) => {
     if (!firebaseUser) return;
     const rawVal = penghuluDraft[rec.id] ?? resolveCurrentPenghulu(rec);
-    const cleanPenghulu = rawVal.trim();
+    const cleanPenghulu = rawVal.trim().slice(0, 120);
     setSavingPenghuluId(rec.id);
     setFeedback('');
 
     try {
-      await updateDoc(doc(db, 'pendaftaran_nikah', rec.id), {
-        akadNikah: {
-          ...rec.akadNikah,
-          namaPenghulu: cleanPenghulu,
-        },
-        updatedAt: serverTimestamp(),
-      });
+      let persistedAny = false;
+      try {
+        await updateDoc(doc(db, 'pendaftaran_nikah', rec.id), {
+          akadNikah: {
+            ...rec.akadNikah,
+            namaPenghulu: cleanPenghulu,
+          },
+          updatedAt: serverTimestamp(),
+        });
+        persistedAny = true;
+      } catch (err) {
+        const code = (err as { code?: string })?.code || '';
+        if (code !== 'permission-denied') {
+          throw err;
+        }
+      }
 
       if (rec.jadwalPublikId) {
         try {
@@ -115,6 +124,7 @@ export function AdminPendaftaranPage() {
             namaPenghulu: cleanPenghulu,
             updatedAt: serverTimestamp(),
           });
+          persistedAny = true;
         } catch (err) {
           const code = (err as { code?: string })?.code || '';
           if (code !== 'permission-denied' && code !== 'not-found') {
@@ -126,6 +136,11 @@ export function AdminPendaftaranPage() {
           namaPenghulu: cleanPenghulu,
           uid: firebaseUser.uid,
         });
+        persistedAny = true;
+      }
+
+      if (!persistedAny) {
+        throw new Error('Missing or insufficient permissions.');
       }
 
       setFeedback(

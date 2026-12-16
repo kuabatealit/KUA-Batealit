@@ -106,7 +106,9 @@ export function RekomendasiNikahPage() {
   const [zoom, setZoom] = useState<number>(0.78);
   const [selectedDocs, setSelectedDocs] = useState<DocTemplateKey[]>(DEFAULT_REKOM_DOCS);
 
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [exportingWord, setExportingWord] = useState(false);
+  const [downloadErrorMsg, setDownloadErrorMsg] = useState('');
   const [saveSuccessMsg, setSaveSuccessMsg] = useState('');
   const [validationBanner, setValidationBanner] = useState<string[]>([]);
   const [showHistory, setShowHistory] = useState(false);
@@ -321,31 +323,32 @@ export function RekomendasiNikahPage() {
     setActiveStep(1);
   };
 
-  const handleDownloadPdf = () => {
-    const errors = collectValidationErrors();
-    if (errors.length > 0) {
-      setValidationBanner(errors);
-      return;
-    }
-    setValidationBanner([]);
+  const handleDownloadPdf = async () => {
+    setDownloadErrorMsg('');
     if (selectedDocs.length === 0) return;
-    exportSelectedDocumentsToPdf(
-      printAllContainerRef.current,
-      `Rekomendasi Nikah ${form.calonSuami.nama} & ${form.calonIstri.nama} — KUA Batealit`,
-    );
+    setExportingPdf(true);
+    try {
+      await exportSelectedDocumentsToPdf(
+        printAllContainerRef.current,
+        `Rekomendasi_Nikah_KUA_Batealit_${form.calonSuami.nama || 'Suami'}_${form.calonIstri.nama || 'Istri'}`,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setDownloadErrorMsg(`Gagal membuat file PDF F4: ${msg}`);
+    } finally {
+      setExportingPdf(false);
+    }
   };
 
   const handleDownloadWord = async () => {
-    const errors = collectValidationErrors();
-    if (errors.length > 0) {
-      setValidationBanner(errors);
-      return;
-    }
-    setValidationBanner([]);
+    setDownloadErrorMsg('');
     if (selectedDocs.length === 0) return;
     setExportingWord(true);
     try {
       await exportSelectedDocumentsToWord(form, selectedDocs, undefined, rekomendasiMeta);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setDownloadErrorMsg(`Gagal membuat file Word (.docx): ${msg}`);
     } finally {
       setExportingWord(false);
     }
@@ -1093,12 +1096,12 @@ export function RekomendasiNikahPage() {
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
-                    disabled={selectedDocs.length === 0}
+                    disabled={selectedDocs.length === 0 || exportingPdf}
                     onClick={handleDownloadPdf}
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-50"
                   >
                     <Printer className="w-4 h-4 text-red-600" />
-                    Download PDF (F4)
+                    {exportingPdf ? 'Menyusun PDF...' : 'Download PDF (F4)'}
                   </button>
                   <button
                     type="button"
@@ -1107,9 +1110,15 @@ export function RekomendasiNikahPage() {
                     className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors disabled:opacity-50"
                   >
                     <FileDown className="w-4 h-4 text-blue-700" />
-                    {exportingWord ? 'Menyusun...' : 'Download Word (.docx)'}
+                    {exportingWord ? 'Menyusun Word...' : 'Download Word (.docx)'}
                   </button>
                 </div>
+
+                {downloadErrorMsg && (
+                  <p role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5">
+                    {downloadErrorMsg}
+                  </p>
+                )}
 
                 <p className="text-[11px] text-slate-500 leading-relaxed">
                   Spesifikasi cetak: Kertas F4 (210 × 330 mm), Font Times New Roman 12 pt, Margin
