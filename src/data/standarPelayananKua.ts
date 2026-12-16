@@ -1426,3 +1426,12 @@ export function filterStandarPelayanan(
     return haystack.includes(q);
   });
 }
+
+const VALID_FUNGSI_CODES: ReadonlySet<string> = new Set(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+
+export function parseFungsiParam(raw: string | null | undefined): FungsiKuaCode | 'SEMUA' {
+  if (!raw) return 'SEMUA';
+  const normalized = raw.trim().toUpperCase();
+  return VALID_FUNGSI_CODES.has(normalized) ? (normalized as FungsiKuaCode) : 'SEMUA';
+}
+

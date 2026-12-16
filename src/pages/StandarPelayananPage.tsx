@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
@@ -22,6 +22,7 @@ import {
   DELAPAN_FUNGSI_KUA_DIKTUM_KESATU,
   filterStandarPelayanan,
   FUNGSI_KUA_LIST,
+  parseFungsiParam,
   REGULASI_SP_KUA,
   SALURAN_PENGADUAN_KUA,
   STANDAR_PELAYANAN_KUA,
@@ -30,11 +31,34 @@ import {
 } from '../data/standarPelayananKua';
 
 export function StandarPelayananPage() {
-  const [selectedFungsi, setSelectedFungsi] = useState<FungsiKuaCode | 'SEMUA'>('SEMUA');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedFungsi, setSelectedFungsi] = useState<FungsiKuaCode | 'SEMUA'>(() =>
+    parseFungsiParam(searchParams.get('fungsi')),
+  );
+  const [searchQuery, setSearchQuery] = useState(() => searchParams.get('q') ?? '');
   const [showDelapanFungsi, setShowDelapanFungsi] = useState(false);
   const [activeService, setActiveService] = useState<StandarPelayananItem | null>(null);
   const [checkedSyarat, setCheckedSyarat] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    const paramFungsi = parseFungsiParam(searchParams.get('fungsi'));
+    const paramQ = searchParams.get('q') ?? '';
+    setSelectedFungsi(paramFungsi);
+    setSearchQuery(paramQ);
+  }, [searchParams]);
+
+  const updateFilters = (nextFungsi: FungsiKuaCode | 'SEMUA', nextQ: string) => {
+    setSelectedFungsi(nextFungsi);
+    setSearchQuery(nextQ);
+    const nextParams = new URLSearchParams();
+    if (nextFungsi !== 'SEMUA') {
+      nextParams.set('fungsi', nextFungsi);
+    }
+    if (nextQ.trim()) {
+      nextParams.set('q', nextQ.trim());
+    }
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const filteredItems = useMemo(
     () => filterStandarPelayanan(selectedFungsi, searchQuery),
@@ -77,309 +101,300 @@ export function StandarPelayananPage() {
   };
 
   return (
-    <div className="space-y-8 pb-14">
-      {/* Kemenag Institutional Hero Banner */}
-      <section className="bg-gradient-to-br from-[#005830] via-[#006838] to-[#024426] text-white border-b-4 border-[#C9972C]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-12">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="max-w-3xl space-y-3">
-              <p className="text-xs font-semibold uppercase tracking-widest text-[#F3D27A]">
-                Direktorat Jenderal Bimbingan Masyarakat Islam · Kementerian Agama RI
-              </p>
-              <h1 className="text-3xl sm:text-4xl font-bold leading-tight text-white [text-wrap:balance]">
-                Standar Operasional Pelayanan KUA
-              </h1>
-              <p className="text-sm sm:text-base text-emerald-50/90 leading-relaxed">
-                Implementasi resmi{' '}
-                <strong className="font-semibold text-white">{REGULASI_SP_KUA.nomor}</strong>{' '}
-                tentang <strong className="font-semibold text-white">{REGULASI_SP_KUA.tentang}</strong>{' '}
-                (ditetapkan di {REGULASI_SP_KUA.tempatPenetapan}, {REGULASI_SP_KUA.tanggalPenetapan}).
-                Memuat 28 standar layanan publik pada 7 fungsi utama beserta 14 komponen pelayanan
-                PermenPAN-RB.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3 shrink-0">
-              <a
-                href={REGULASI_SP_KUA.pdfPath}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-[#023E23] bg-[#EAB308] hover:bg-[#FACC15] rounded-lg transition-colors whitespace-nowrap"
-              >
-                <Download className="w-4 h-4" />
-                Unduh Naskah PDF Resmi (2026)
-              </a>
-              <button
-                type="button"
-                onClick={() => setShowDelapanFungsi((v) => !v)}
-                aria-expanded={showDelapanFungsi}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-lg transition-colors whitespace-nowrap"
-              >
-                <BookOpen className="w-4 h-4 text-[#F3D27A]" />
-                8 Fungsi KUA (Diktum Kesatu)
-                {showDelapanFungsi ? (
-                  <ChevronUp className="w-4 h-4" />
-                ) : (
-                  <ChevronDown className="w-4 h-4" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {showDelapanFungsi && (
-            <div className="mt-7 bg-[#023E23]/80 border border-emerald-400/30 rounded-xl p-5 sm:p-6">
-              <h2 className="text-base font-bold text-[#F3D27A] mb-3 font-sans">
-                Diktum KESATU: 8 Fungsi Kantor Urusan Agama Kecamatan
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-sm text-emerald-50">
-                {DELAPAN_FUNGSI_KUA_DIKTUM_KESATU.map((item) => (
-                  <div
-                    key={item.code}
-                    className="flex items-start gap-2.5 bg-white/5 rounded-lg px-3.5 py-2.5"
-                  >
-                    <span className="font-mono-tabular font-bold text-[#F3D27A] shrink-0">
-                      ({item.code})
-                    </span>
-                    <span>{item.teks}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-        {/* Kanal Pengaduan Terpusat (Komponen 6) */}
-        <section
-          aria-label="Kanal Pengaduan Terpusat KUA"
-          className="bg-[#F3F7F4] border border-[#CBE0D2] rounded-xl p-6 space-y-4"
-        >
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#006838]">
-                Kanal Pengaduan Terpusat (Komponen 6)
-              </p>
-              <h2 className="text-lg font-bold text-slate-900 mt-0.5">
-                Pengaduan, Saran, &amp; Masukan
-              </h2>
-            </div>
-            <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
-              {SALURAN_PENGADUAN_KUA.pengaduanTertulis}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-14 space-y-8">
+      {/* Kemenag Framed Portal Banner */}
+      <section className="rounded-2xl overflow-hidden bg-gradient-to-br from-[#006316] via-[#066F20] to-[#013D0D] text-white border-b-4 border-[#F0C001] shadow-sm p-6 sm:p-10">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-3xl space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-widest text-[#F0C001]">
+              Direktorat Jenderal Bimbingan Masyarakat Islam · Kementerian Agama RI
+            </p>
+            <h1 className="text-3xl sm:text-4xl font-bold leading-tight text-white [text-wrap:balance]">
+              Standar Operasional Pelayanan KUA
+            </h1>
+            <p className="text-sm sm:text-base text-emerald-50/90 leading-relaxed">
+              Implementasi resmi{' '}
+              <strong className="font-semibold text-white">{REGULASI_SP_KUA.nomor}</strong>{' '}
+              tentang <strong className="font-semibold text-white">{REGULASI_SP_KUA.tentang}</strong>{' '}
+              (ditetapkan di {REGULASI_SP_KUA.tempatPenetapan}, {REGULASI_SP_KUA.tanggalPenetapan}).
+              Memuat 28 standar layanan publik pada 7 fungsi utama beserta 14 komponen pelayanan
+              PermenPAN-RB.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <a
-              href={SALURAN_PENGADUAN_KUA.whatsappHref}
+              href={REGULASI_SP_KUA.pdfPath}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 hover:border-[#006838] rounded-lg text-slate-800 font-medium transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-[#00330B] bg-[#F0C001] hover:bg-[#FFD21E] rounded-lg transition-colors whitespace-nowrap"
             >
-              <MessageCircle className="w-4 h-4 text-[#006838] shrink-0" />
-              <span className="truncate font-mono-tabular">
-                {SALURAN_PENGADUAN_KUA.whatsappCenter}
-              </span>
+              <Download className="w-4 h-4" />
+              Unduh Naskah PDF Resmi (2026)
             </a>
-            <a
-              href={`mailto:${SALURAN_PENGADUAN_KUA.email}`}
-              className="inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 hover:border-[#006838] rounded-lg text-slate-800 font-medium transition-colors"
-            >
-              <Mail className="w-4 h-4 text-[#006838] shrink-0" />
-              <span className="truncate">{SALURAN_PENGADUAN_KUA.email}</span>
-            </a>
-            <a
-              href={SALURAN_PENGADUAN_KUA.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 hover:border-[#006838] rounded-lg text-slate-800 font-medium transition-colors"
-            >
-              <ExternalLink className="w-4 h-4 text-[#006838] shrink-0" />
-              <span className="truncate">bimasislam.kemenag.go.id</span>
-            </a>
-            <a
-              href={SALURAN_PENGADUAN_KUA.lapor}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 hover:border-[#006838] rounded-lg text-slate-800 font-medium transition-colors"
-            >
-              <PhoneCall className="w-4 h-4 text-[#C9972C] shrink-0" />
-              <span className="truncate">SP4N-LAPOR! Kemenag</span>
-            </a>
-          </div>
-        </section>
-
-        {/* Filter Bar & Search */}
-        <section aria-labelledby="daftar-sop-heading" className="space-y-5">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div>
-              <h2 id="daftar-sop-heading" className="text-2xl font-bold text-slate-900">
-                Katalog Standar Pelayanan ({filteredItems.length} Layanan)
-              </h2>
-              <p className="text-sm text-slate-600 mt-1">
-                Pilih bidang fungsi layanan atau ketik kata kunci untuk melihat persyaratan, alur
-                prosedur, SLA jangka waktu, biaya, dan 14 komponen standar pelayanan.
-              </p>
-            </div>
-
-            <div className="relative w-full md:w-80 shrink-0">
-              <label htmlFor="cari-standar-pelayanan" className="sr-only">
-                Cari standar pelayanan KUA
-              </label>
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-              <input
-                id="cari-standar-pelayanan"
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari layanan, syarat, atau produk..."
-                className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#006838]/20 focus:border-[#006838]"
-              />
-            </div>
-          </div>
-
-          {/* 7 Fungsi Filter Tabs */}
-          <div
-            role="tablist"
-            aria-label="Filter fungsi pelayanan KUA"
-            className="flex flex-wrap gap-1.5 pb-1"
-          >
             <button
               type="button"
-              role="tab"
-              aria-selected={selectedFungsi === 'SEMUA'}
-              onClick={() => setSelectedFungsi('SEMUA')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
-                selectedFungsi === 'SEMUA'
-                  ? 'bg-[#006838] text-white border-[#006838]'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-[#006838]/50 hover:text-[#006838]'
-              }`}
+              onClick={() => setShowDelapanFungsi((v) => !v)}
+              aria-expanded={showDelapanFungsi}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-white bg-white/10 hover:bg-white/20 border border-white/25 rounded-lg transition-colors whitespace-nowrap"
             >
-              Semua ({STANDAR_PELAYANAN_KUA.length})
+              <BookOpen className="w-4 h-4 text-[#F0C001]" />
+              8 Fungsi KUA (Diktum Kesatu)
+              {showDelapanFungsi ? (
+                <ChevronUp className="w-4 h-4" />
+              ) : (
+                <ChevronDown className="w-4 h-4" />
+              )}
             </button>
-            {FUNGSI_KUA_LIST.map((fungsi) => {
-              const active = selectedFungsi === fungsi.code;
-              return (
-                <button
-                  key={fungsi.code}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setSelectedFungsi(fungsi.code)}
-                  className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
-                    active
-                      ? 'bg-[#006838] text-white border-[#006838]'
-                      : 'bg-white text-slate-700 border-slate-200 hover:border-[#006838]/50 hover:text-[#006838]'
-                  }`}
+          </div>
+        </div>
+
+        {showDelapanFungsi && (
+          <div className="mt-7 bg-[#00330B]/80 border border-emerald-400/30 rounded-xl p-5 sm:p-6">
+            <h2 className="text-base font-bold text-[#F0C001] mb-3">
+              Diktum KESATU: 8 Fungsi Kantor Urusan Agama Kecamatan
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-sm text-emerald-50">
+              {DELAPAN_FUNGSI_KUA_DIKTUM_KESATU.map((item) => (
+                <div
+                  key={item.code}
+                  className="flex items-start gap-2.5 bg-white/5 rounded-lg px-3.5 py-2.5"
                 >
-                  {fungsi.code}. {fungsi.nama} ({countByFungsi[fungsi.code]})
-                </button>
+                  <span className="font-mono-tabular font-bold text-[#F0C001] shrink-0">
+                    ({item.code})
+                  </span>
+                  <span>{item.teks}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* Kanal Pengaduan Terpusat (Komponen 6) */}
+      <section
+        aria-label="Kanal Pengaduan Terpusat KUA"
+        className="bg-[#F0F5F1] border border-[#CBE0D0] rounded-xl p-6 space-y-4"
+      >
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#006316]">
+              Kanal Pengaduan Terpusat (Komponen 6)
+            </p>
+            <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+              Pengaduan, Saran, &amp; Masukan
+            </h2>
+          </div>
+          <p className="text-xs text-slate-600 max-w-xl leading-relaxed">
+            {SALURAN_PENGADUAN_KUA.pengaduanTertulis}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+          <a
+            href={SALURAN_PENGADUAN_KUA.whatsappHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 hover:border-[#006316] rounded-lg text-slate-800 font-medium transition-colors"
+          >
+            <MessageCircle className="w-4 h-4 text-[#006316] shrink-0" />
+            <span className="truncate font-mono-tabular">
+              {SALURAN_PENGADUAN_KUA.whatsappCenter}
+            </span>
+          </a>
+          <a
+            href={`mailto:${SALURAN_PENGADUAN_KUA.email}`}
+            className="inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 hover:border-[#006316] rounded-lg text-slate-800 font-medium transition-colors"
+          >
+            <Mail className="w-4 h-4 text-[#006316] shrink-0" />
+            <span className="truncate">{SALURAN_PENGADUAN_KUA.email}</span>
+          </a>
+          <a
+            href={SALURAN_PENGADUAN_KUA.website}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 hover:border-[#006316] rounded-lg text-slate-800 font-medium transition-colors"
+          >
+            <ExternalLink className="w-4 h-4 text-[#006316] shrink-0" />
+            <span className="truncate">bimasislam.kemenag.go.id</span>
+          </a>
+          <a
+            href={SALURAN_PENGADUAN_KUA.lapor}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-3 py-2.5 bg-white border border-slate-200 hover:border-[#006316] rounded-lg text-slate-800 font-medium transition-colors"
+          >
+            <PhoneCall className="w-4 h-4 text-[#B78B00] shrink-0" />
+            <span className="truncate">SP4N-LAPOR! Kemenag</span>
+          </a>
+        </div>
+      </section>
+
+      {/* Filter Bar & Search */}
+      <section aria-labelledby="daftar-sop-heading" className="space-y-5">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+          <div>
+            <h2 id="daftar-sop-heading" className="text-2xl font-bold text-slate-900">
+              Katalog Standar Pelayanan ({filteredItems.length} Layanan)
+            </h2>
+            <p className="text-sm text-slate-600 mt-1">
+              Pilih bidang fungsi layanan atau ketik kata kunci untuk melihat persyaratan, alur
+              prosedur, SLA jangka waktu, biaya, dan 14 komponen standar pelayanan.
+            </p>
+          </div>
+
+          <div className="relative w-full md:w-80 shrink-0">
+            <label htmlFor="cari-standar-pelayanan" className="sr-only">
+              Cari standar pelayanan KUA
+            </label>
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <input
+              id="cari-standar-pelayanan"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => updateFilters(selectedFungsi, e.target.value)}
+              placeholder="Cari layanan, syarat, atau produk..."
+              className="w-full pl-10 pr-4 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#006316]/20 focus:border-[#006316]"
+            />
+          </div>
+        </div>
+
+        {/* 7 Fungsi Filter Tabs */}
+        <div
+          role="tablist"
+          aria-label="Filter fungsi pelayanan KUA"
+          className="flex flex-wrap gap-1.5 pb-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={selectedFungsi === 'SEMUA'}
+            onClick={() => updateFilters('SEMUA', searchQuery)}
+            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
+              selectedFungsi === 'SEMUA'
+                ? 'bg-[#006316] text-white border-[#006316]'
+                : 'bg-white text-slate-700 border-slate-200 hover:border-[#006316]/50 hover:text-[#006316]'
+            }`}
+          >
+            Semua ({STANDAR_PELAYANAN_KUA.length})
+          </button>
+          {FUNGSI_KUA_LIST.map((fungsi) => {
+            const active = selectedFungsi === fungsi.code;
+            return (
+              <button
+                key={fungsi.code}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => updateFilters(fungsi.code, searchQuery)}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap ${
+                  active
+                    ? 'bg-[#006316] text-white border-[#006316]'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-[#006316]/50 hover:text-[#006316]'
+                }`}
+              >
+                {fungsi.code}. {fungsi.nama} ({countByFungsi[fungsi.code]})
+              </button>
+            );
+          })}
+        </div>
+
+        {activeFungsiMeta && (
+          <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex items-start gap-3">
+            <Info className="w-4 h-4 text-[#006316] shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-bold text-slate-900">{activeFungsiMeta.judulResmi}</p>
+              <p className="text-xs text-slate-600 mt-0.5">{activeFungsiMeta.ringkasan}</p>
+            </div>
+          </div>
+        )}
+
+        {/* Service Cards Grid */}
+        {filteredItems.length === 0 ? (
+          <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
+            <p className="text-base font-semibold text-slate-800">
+              Tidak ada standar pelayanan yang cocok dengan pencarian &ldquo;{searchQuery}&rdquo;.
+            </p>
+            <button
+              type="button"
+              onClick={() => updateFilters('SEMUA', '')}
+              className="px-4 py-2 text-xs font-semibold text-white bg-[#006316] hover:bg-[#004D11] rounded-lg transition-colors"
+            >
+              Tampilkan Semua 28 Standar Pelayanan
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {filteredItems.map((item) => {
+              const fungsiInfo = FUNGSI_KUA_LIST.find((f) => f.code === item.fungsi);
+              return (
+                <article
+                  key={item.id}
+                  className="bg-white border border-slate-200 hover:border-[#006316]/60 rounded-xl p-5 flex flex-col justify-between transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-mono-tabular font-bold text-[#006316] bg-[#F0F5F1] px-2.5 py-1 rounded-md">
+                        {String(item.nomorUrut).padStart(2, '0')} · Fungsi {item.fungsi}
+                      </span>
+                      <span className="text-slate-500 truncate">{fungsiInfo?.nama}</span>
+                    </div>
+
+                    <h3 className="text-base font-bold text-slate-900 leading-snug">
+                      {item.namaLayanan}
+                    </h3>
+                    <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
+                      {item.ringkasan}
+                    </p>
+
+                    <dl className="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <dt className="text-slate-500 shrink-0">Jangka Waktu</dt>
+                        <dd className="text-slate-900 font-medium text-right line-clamp-2">
+                          {item.jangkaWaktu}
+                        </dd>
+                      </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <dt className="text-slate-500 shrink-0">Biaya / Tarif</dt>
+                        <dd className="text-[#006316] font-semibold text-right line-clamp-2">
+                          {item.biaya}
+                        </dd>
+                      </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <dt className="text-slate-500 shrink-0">Produk</dt>
+                        <dd className="text-slate-800 font-medium text-right line-clamp-2">
+                          {item.produk}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setActiveService(item)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#006316] hover:bg-[#004D11] rounded-lg transition-colors whitespace-nowrap"
+                    >
+                      <FileCheck2 className="w-3.5 h-3.5" />
+                      Detail SOP &amp; 14 Komponen
+                    </button>
+
+                    {item.halamanTerkait && (
+                      <Link
+                        to={item.halamanTerkait.to}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#006316] hover:underline whitespace-nowrap"
+                      >
+                        Buka Layanan
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    )}
+                  </div>
+                </article>
               );
             })}
           </div>
-
-          {activeFungsiMeta && (
-            <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 flex items-start gap-3">
-              <Info className="w-4 h-4 text-[#006838] shrink-0 mt-0.5" />
-              <div>
-                <p className="text-sm font-bold text-slate-900">{activeFungsiMeta.judulResmi}</p>
-                <p className="text-xs text-slate-600 mt-0.5">{activeFungsiMeta.ringkasan}</p>
-              </div>
-            </div>
-          )}
-
-          {/* Service Cards Grid */}
-          {filteredItems.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-              <p className="text-base font-semibold text-slate-800">
-                Tidak ada standar pelayanan yang cocok dengan pencarian &ldquo;{searchQuery}&rdquo;.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedFungsi('SEMUA');
-                  setSearchQuery('');
-                }}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#006838] hover:bg-[#00522c] rounded-lg transition-colors"
-              >
-                Tampilkan Semua 28 Standar Pelayanan
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {filteredItems.map((item) => {
-                const fungsiInfo = FUNGSI_KUA_LIST.find((f) => f.code === item.fungsi);
-                return (
-                  <article
-                    key={item.id}
-                    className="bg-white border border-slate-200 hover:border-[#006838]/60 rounded-xl p-5 flex flex-col justify-between transition-colors"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-mono-tabular font-bold text-[#006838] bg-[#F3F7F4] px-2.5 py-1 rounded-md">
-                          {String(item.nomorUrut).padStart(2, '0')} · Fungsi {item.fungsi}
-                        </span>
-                        <span className="text-slate-500 truncate">
-                          {fungsiInfo?.nama}
-                        </span>
-                      </div>
-
-                      <h3 className="text-base font-bold text-slate-900 leading-snug font-sans">
-                        {item.namaLayanan}
-                      </h3>
-                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-3">
-                        {item.ringkasan}
-                      </p>
-
-                      <dl className="pt-2 border-t border-slate-100 space-y-1.5 text-xs">
-                        <div className="flex items-start justify-between gap-2">
-                          <dt className="text-slate-500 shrink-0">Jangka Waktu</dt>
-                          <dd className="text-slate-900 font-medium text-right line-clamp-2">
-                            {item.jangkaWaktu}
-                          </dd>
-                        </div>
-                        <div className="flex items-start justify-between gap-2">
-                          <dt className="text-slate-500 shrink-0">Biaya / Tarif</dt>
-                          <dd className="text-[#006838] font-semibold text-right line-clamp-2">
-                            {item.biaya}
-                          </dd>
-                        </div>
-                        <div className="flex items-start justify-between gap-2">
-                          <dt className="text-slate-500 shrink-0">Produk</dt>
-                          <dd className="text-slate-800 font-medium text-right line-clamp-2">
-                            {item.produk}
-                          </dd>
-                        </div>
-                      </dl>
-                    </div>
-
-                    <div className="mt-5 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setActiveService(item)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#006838] hover:bg-[#00522c] rounded-lg transition-colors whitespace-nowrap"
-                      >
-                        <FileCheck2 className="w-3.5 h-3.5" />
-                        Detail SOP &amp; 14 Komponen
-                      </button>
-
-                      {item.halamanTerkait && (
-                        <Link
-                          to={item.halamanTerkait.to}
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#006838] hover:underline whitespace-nowrap"
-                        >
-                          Buka Layanan
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </Link>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      </div>
+        )}
+      </section>
 
       {/* Interactive Service Detail Modal (Full 14 Komponen + Checklist Syarat + Prosedur) */}
       {activeService && (
@@ -396,7 +411,7 @@ export function StandarPelayananPage() {
           >
             <div className="px-6 py-5 border-b border-slate-200 sticky top-0 bg-white z-10 flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold text-[#006838]">
+                <p className="text-xs font-semibold text-[#006316]">
                   Standar Pelayanan #{String(activeService.nomorUrut).padStart(2, '0')} · Fungsi{' '}
                   {activeService.fungsi} (Kepdirjen Bimas Islam No. 888 Tahun 2026)
                 </p>
@@ -420,8 +435,8 @@ export function StandarPelayananPage() {
             <div className="p-6 space-y-7">
               {/* Quick Highlights (Komponen 3, 4, 5) */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                <div className="bg-[#F3F7F4] border border-[#CBE0D2] rounded-xl p-4">
-                  <p className="text-xs font-medium text-[#006838] flex items-center gap-1.5">
+                <div className="bg-[#F0F5F1] border border-[#CBE0D0] rounded-xl p-4">
+                  <p className="text-xs font-medium text-[#006316] flex items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5" />
                     3. Jangka Waktu Penyelesaian
                   </p>
@@ -443,7 +458,7 @@ export function StandarPelayananPage() {
               </div>
 
               {activeService.halamanTerkait && (
-                <div className="bg-[#006838] text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="bg-[#006316] text-white rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-bold">Ajukan Layanan Ini Secara Digital</p>
                     <p className="text-xs text-emerald-100 mt-0.5">
@@ -454,7 +469,7 @@ export function StandarPelayananPage() {
                   <Link
                     to={activeService.halamanTerkait.to}
                     onClick={() => setActiveService(null)}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-[#023E23] bg-[#EAB308] hover:bg-[#FACC15] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-[#00330B] bg-[#F0C001] hover:bg-[#FFD21E] rounded-lg transition-colors whitespace-nowrap shrink-0"
                   >
                     {activeService.halamanTerkait.label}
                     <ArrowRight className="w-4 h-4" />
@@ -472,7 +487,7 @@ export function StandarPelayananPage() {
               {/* Komponen 1: Persyaratan (Interactive Checklist) */}
               <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h4 className="text-base font-bold text-slate-900 font-sans">
+                  <h4 className="text-base font-bold text-slate-900">
                     1. Persyaratan Pelayanan (Daftar Periksa Mandiri)
                   </h4>
                   <span className="text-xs text-slate-500">
@@ -486,7 +501,7 @@ export function StandarPelayananPage() {
                       className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-2.5"
                     >
                       {group.kategori && (
-                        <p className="text-xs font-bold uppercase tracking-wide text-[#006838]">
+                        <p className="text-xs font-bold uppercase tracking-wide text-[#006316]">
                           {group.kategori}
                         </p>
                       )}
@@ -501,7 +516,7 @@ export function StandarPelayananPage() {
                                   type="checkbox"
                                   checked={checked}
                                   onChange={() => toggleSyaratCheck(activeService.id, key)}
-                                  className="mt-1 rounded border-slate-300 text-[#006838] focus:ring-[#006838]"
+                                  className="mt-1 rounded border-slate-300 text-[#006316] focus:ring-[#006316]"
                                 />
                                 <span className={checked ? 'line-through text-slate-400' : ''}>
                                   {syarat}
@@ -518,7 +533,7 @@ export function StandarPelayananPage() {
 
               {/* Komponen 2: Sistem, Mekanisme, & Prosedur */}
               <section className="space-y-3">
-                <h4 className="text-base font-bold text-slate-900 font-sans">
+                <h4 className="text-base font-bold text-slate-900">
                   2. Sistem, Mekanisme, dan Prosedur Pelayanan
                 </h4>
                 <ol className="space-y-2.5">
@@ -527,7 +542,7 @@ export function StandarPelayananPage() {
                       key={idx}
                       className="flex items-start gap-3 p-3.5 rounded-xl border border-slate-200 bg-white text-sm text-slate-700"
                     >
-                      <span className="w-6 h-6 rounded-md bg-[#006838] text-white text-xs font-mono-tabular font-bold flex items-center justify-center shrink-0 mt-0.5">
+                      <span className="w-6 h-6 rounded-md bg-[#006316] text-white text-xs font-mono-tabular font-bold flex items-center justify-center shrink-0 mt-0.5">
                         {idx + 1}
                       </span>
                       <span className="leading-relaxed">{step}</span>
@@ -538,7 +553,7 @@ export function StandarPelayananPage() {
 
               {/* Komponen 6 - 14 Detail Matrix */}
               <section className="space-y-3">
-                <h4 className="text-base font-bold text-slate-900 font-sans">
+                <h4 className="text-base font-bold text-slate-900">
                   Komponen 6–14 Standar Pelayanan (PermenPAN-RB No. 15 Tahun 2014)
                 </h4>
                 <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-200 text-sm">
@@ -605,7 +620,7 @@ export function StandarPelayananPage() {
                       12. Jaminan Pelayanan
                     </dt>
                     <dd className="sm:col-span-8 text-slate-600 flex items-start gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#006838] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-4 h-4 text-[#006316] shrink-0 mt-0.5" />
                       <span>{activeService.komponen.jaminanPelayanan}</span>
                     </dd>
                   </div>

@@ -41,6 +41,7 @@ import {
   DELAPAN_FUNGSI_KUA_DIKTUM_KESATU,
   filterStandarPelayanan,
   FUNGSI_KUA_LIST,
+  parseFungsiParam,
   REGULASI_SP_KUA,
   SALURAN_PENGADUAN_KUA,
   STANDAR_PELAYANAN_KUA,
@@ -597,6 +598,16 @@ test('Standar Pelayanan KUA implements Kepdirjen Bimas Islam No. 888 Tahun 2026 
   const wakaf = filterStandarPelayanan('SEMUA', 'wakaf');
   assert.ok(wakaf.length >= 3);
 });
+
+test('parseFungsiParam safely resolves ?fungsi= URL query parameters', () => {
+  assert.equal(parseFungsiParam('a'), 'A');
+  assert.equal(parseFungsiParam('C'), 'C');
+  assert.equal(parseFungsiParam(' g '), 'G');
+  assert.equal(parseFungsiParam('Z'), 'SEMUA');
+  assert.equal(parseFungsiParam(''), 'SEMUA');
+  assert.equal(parseFungsiParam(null), 'SEMUA');
+});
+
 
 
 

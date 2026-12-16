@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { SALURAN_PENGADUAN_KUA } from '../data/standarPelayananKua';
+import { FUNGSI_KUA_LIST, SALURAN_PENGADUAN_KUA } from '../data/standarPelayananKua';
 
 interface NavItem {
   to: string;
@@ -67,58 +67,37 @@ export function Layout({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F7F5] text-slate-900">
-      {/* Kemenag-style Accessibility Skip Link */}
+    <div className="min-h-screen flex flex-col bg-[#F7F9F8] text-slate-900">
+      {/* Kemenag Accessibility Skip Link */}
       <a
         href="#konten-utama"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#EAB308] focus:text-[#023E23] focus:font-semibold focus:rounded-lg focus:shadow-lg"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#F0C001] focus:text-[#00330B] focus:font-bold focus:rounded-lg focus:shadow-lg"
       >
         Lewati ke konten utama
       </a>
 
-      {/* Non-sticky Institutional Kemenag Top Ribbon (Desktop & Tablet) */}
-      <div className="hidden sm:block bg-[#023E23] text-emerald-100/90 text-xs border-b border-[#045633] no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-8 flex items-center justify-between gap-4">
-          <p className="truncate">
-            Kementerian Agama Republik Indonesia · Kantor Kementerian Agama Kabupaten Jepara
-          </p>
-          <div className="flex items-center gap-4 shrink-0">
-            <Link
-              to="/standar-pelayanan"
-              className="hover:text-[#F3D27A] transition-colors whitespace-nowrap"
-            >
-              Kepdirjen Bimas Islam No. 888 Tahun 2026
-            </Link>
-            <span aria-hidden="true" className="text-emerald-700">
-              |
-            </span>
-            <span className="font-mono-tabular text-[#F3D27A] whitespace-nowrap">
-              Senin–Jumat 07.30–16.00 WIB
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Sticky Kemenag Portal Header (Emerald Green + Gold Border, Compact 64px) */}
-      <header className="sticky top-0 z-40 bg-[#006838] text-white border-b-2 border-[#C9972C] shadow-sm no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-6">
-          {/* Zone 1: Clean Single-line Institutional Brand Lockup */}
+      {/* Clean White & Kemenag Green Navbar matching kemenag.go.id */}
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/90 shadow-[0_1px_3px_rgba(0,0,0,0.04)] no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-8">
+          {/* Zone 1: Official Kemenag Brand Lockup */}
           <Link
             to="/"
-            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-[#006316] whitespace-nowrap shrink-0"
           >
             <img
               src="/assets/aistudio/Kementerian_Agama_new_logo_f9b3eec1.png"
               alt="Logo Kementerian Agama Republik Indonesia"
               className="w-9 h-9 object-contain shrink-0"
             />
-            <span className="font-display text-white">KUA Batealit</span>
+            <span className="font-bold text-slate-900">
+              KUA <span className="text-[#006316]">Batealit</span>
+            </span>
           </Link>
 
-          {/* Zone 2: Concise single-line navigation links */}
+          {/* Zone 2: Clean single-line navigation links */}
           <nav
             aria-label="Navigasi utama"
-            className="hidden lg:flex items-center gap-4 xl:gap-5 text-[13px] font-medium"
+            className="hidden lg:flex items-center gap-5 xl:gap-6 text-[13.5px] font-medium"
           >
             {navItems.map((item) => {
               const active = isActive(item.to);
@@ -126,10 +105,10 @@ export function Layout({ children }: { children: ReactNode }) {
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`py-1.5 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                  className={`h-16 inline-flex items-center transition-colors whitespace-nowrap shrink-0 border-b-2 ${
                     active
-                      ? 'text-[#F3D27A] border-[#F3D27A] font-semibold'
-                      : 'text-emerald-50/90 border-transparent hover:text-white hover:border-emerald-200/60'
+                      ? 'text-[#006316] border-[#006316] font-semibold'
+                      : 'text-slate-600 border-transparent hover:text-[#006316] hover:border-[#006316]/40'
                   }`}
                 >
                   {item.label}
@@ -138,7 +117,7 @@ export function Layout({ children }: { children: ReactNode }) {
             })}
           </nav>
 
-          {/* Zone 3: Primary Account / Login Action + Mobile Menu Trigger */}
+          {/* Zone 3: Primary Account / Login Action */}
           <div className="flex items-center gap-2.5 shrink-0">
             {firebaseUser ? (
               <div className="relative">
@@ -147,13 +126,13 @@ export function Layout({ children }: { children: ReactNode }) {
                   onClick={() => setAccountMenuOpen((o) => !o)}
                   aria-expanded={accountMenuOpen}
                   aria-label="Menu akun pengguna"
-                  className="inline-flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white bg-[#023E23]/80 hover:bg-[#023E23] border border-emerald-400/30 rounded-lg transition-colors whitespace-nowrap shrink-0 max-w-[190px]"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-800 bg-[#F0F5F1] hover:bg-[#E2EDE4] border border-[#CBE0D0] rounded-lg transition-colors whitespace-nowrap shrink-0 max-w-[190px]"
                 >
-                  <UserCheck className="w-4 h-4 text-[#F3D27A] shrink-0" />
+                  <UserCheck className="w-4 h-4 text-[#006316] shrink-0" />
                   <span className="truncate">
                     {profile?.nama || firebaseUser.displayName || 'Akun Saya'}
                   </span>
-                  <ChevronDown className="w-3.5 h-3.5 text-emerald-200 shrink-0" />
+                  <ChevronDown className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                 </button>
 
                 {accountMenuOpen && (
@@ -165,7 +144,7 @@ export function Layout({ children }: { children: ReactNode }) {
                       <p className="text-xs text-slate-500 truncate mt-0.5">
                         {firebaseUser.email}
                       </p>
-                      <p className="text-xs font-medium text-[#006838] mt-1">
+                      <p className="text-xs font-medium text-[#006316] mt-1">
                         {ROLE_LABELS[profile?.role || 'umum']}
                         {profile?.role === 'admin_desa' && profile.namaDesa
                           ? ` · Desa ${profile.namaDesa}`
@@ -246,7 +225,7 @@ export function Layout({ children }: { children: ReactNode }) {
             ) : (
               <Link
                 to="/masuk"
-                className="px-4 py-2 text-sm font-semibold text-[#023E23] bg-[#EAB308] hover:bg-[#FACC15] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                className="px-4 py-2 text-sm font-semibold text-white bg-[#006316] hover:bg-[#004D11] rounded-lg transition-colors whitespace-nowrap shrink-0"
               >
                 Masuk
               </Link>
@@ -257,7 +236,7 @@ export function Layout({ children }: { children: ReactNode }) {
               onClick={() => setMobileOpen((o) => !o)}
               aria-label={mobileOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
               aria-expanded={mobileOpen}
-              className="lg:hidden p-2 rounded-lg text-white hover:bg-[#023E23]/60"
+              className="lg:hidden p-2 rounded-lg text-slate-700 hover:bg-slate-100"
             >
               {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </button>
@@ -266,7 +245,7 @@ export function Layout({ children }: { children: ReactNode }) {
 
         {/* Mobile / Tablet Navigation Drawer */}
         {mobileOpen && (
-          <div className="lg:hidden border-t border-emerald-700 bg-[#023E23] px-4 py-3 space-y-1">
+          <div className="lg:hidden border-t border-slate-200 bg-white px-4 py-3 space-y-1 shadow-md">
             {navItems.map((item) => (
               <Link
                 key={item.to}
@@ -274,33 +253,33 @@ export function Layout({ children }: { children: ReactNode }) {
                 onClick={() => setMobileOpen(false)}
                 className={`block px-3 py-2.5 rounded-lg text-sm font-medium ${
                   isActive(item.to)
-                    ? 'bg-[#006838] text-[#F3D27A] font-semibold'
-                    : 'text-emerald-50 hover:bg-[#006838]/60'
+                    ? 'bg-[#F0F5F1] text-[#006316] font-semibold'
+                    : 'text-slate-700 hover:bg-slate-50'
                 }`}
               >
                 {item.label}
               </Link>
             ))}
             {profile?.role === 'admin_kua' && (
-              <div className="pt-2 mt-2 border-t border-emerald-800 space-y-1">
+              <div className="pt-2 mt-2 border-t border-slate-100 space-y-1">
                 <Link
                   to="/admin/pendaftaran"
                   onClick={() => setMobileOpen(false)}
-                  className="block px-3 py-2 rounded-lg text-sm text-emerald-100 hover:bg-[#006838]/60"
+                  className="block px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-50"
                 >
                   Verifikasi &amp; Arsip Pendaftaran
                 </Link>
                 <Link
                   to="/admin/desa"
                   onClick={() => setMobileOpen(false)}
-                  className="block px-3 py-2 rounded-lg text-sm text-emerald-100 hover:bg-[#006838]/60"
+                  className="block px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-50"
                 >
                   Kelola Akun Admin Desa
                 </Link>
                 <Link
                   to="/admin/profil"
                   onClick={() => setMobileOpen(false)}
-                  className="block px-3 py-2 rounded-lg text-sm text-emerald-100 hover:bg-[#006838]/60"
+                  className="block px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-50"
                 >
                   Profil KUA &amp; Petinggi 11 Desa
                 </Link>
@@ -315,10 +294,11 @@ export function Layout({ children }: { children: ReactNode }) {
         {children}
       </main>
 
-      {/* Kemenag RI Institutional Multi-Column Dark Emerald Footer */}
-      <footer className="bg-[#023E23] text-emerald-50 border-t-4 border-[#C9972C] mt-14 no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 md:grid-cols-12 gap-8">
-          <div className="md:col-span-5 space-y-3">
+      {/* Kemenag RI Dark Emerald 4-Column Institutional Footer */}
+      <footer className="bg-[#004510] text-emerald-50 border-t-4 border-[#F0C001] mt-14 no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8">
+          {/* Column 1: Identity & Address */}
+          <div className="lg:col-span-4 space-y-3.5">
             <div className="flex items-center gap-3">
               <img
                 src="/assets/aistudio/Kementerian_Agama_new_logo_f9b3eec1.png"
@@ -326,12 +306,10 @@ export function Layout({ children }: { children: ReactNode }) {
                 className="w-11 h-11 object-contain shrink-0"
               />
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#F3D27A]">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#F0C001]">
                   Kementerian Agama Republik Indonesia
                 </p>
-                <p className="text-lg font-display font-bold text-white">
-                  Kantor Urusan Agama Batealit
-                </p>
+                <p className="text-lg font-bold text-white">Kantor Urusan Agama Batealit</p>
               </div>
             </div>
             <p className="text-xs text-emerald-100/85 leading-relaxed">
@@ -339,83 +317,114 @@ export function Layout({ children }: { children: ReactNode }) {
               Bringin, Geneng, Mindahan, Mindahan Kidul, Ngasem, Pekalongan, Raguklampitan, dan
               Somosari.
             </p>
-            <p className="text-[11px] text-emerald-200/80">
-              Mengacu pada Kepdirjen Bimas Islam Nomor 888 Tahun 2026 tentang Standar Pelayanan
-              Kantor Urusan Agama.
+            <p className="text-xs text-emerald-100/85">
+              Jam Operasional Layanan: Senin–Jumat, 07.30–16.00 WIB
             </p>
           </div>
 
-          <div className="md:col-span-3 space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#F3D27A] font-sans">
-              Layanan Publik Digital
+          {/* Column 2: Layanan Utama */}
+          <div className="lg:col-span-3 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#F0C001]">
+              Layanan Publik
             </h3>
-            <ul className="space-y-1.5 text-xs text-emerald-100/90">
+            <ul className="space-y-2 text-xs text-emerald-100/90">
               <li>
-                <Link to="/" className="hover:text-[#F3D27A] transition-colors">
-                  Beranda &amp; Kalender Jadwal Nikah
+                <Link to="/" className="hover:text-[#F0C001] transition-colors">
+                  Beranda &amp; Jadwal Akad Nikah
                 </Link>
               </li>
               <li>
-                <Link to="/standar-pelayanan" className="hover:text-[#F3D27A] transition-colors">
+                <Link to="/standar-pelayanan" className="hover:text-[#F0C001] transition-colors">
                   Standar Pelayanan KUA (888/2026)
                 </Link>
               </li>
               <li>
-                <Link to="/daftar-nikah" className="hover:text-[#F3D27A] transition-colors">
+                <Link to="/daftar-nikah" className="hover:text-[#F0C001] transition-colors">
                   Daftar Nikah &amp; Berkas F4
                 </Link>
               </li>
               <li>
-                <Link to="/rekomendasi-nikah" className="hover:text-[#F3D27A] transition-colors">
+                <Link to="/rekomendasi-nikah" className="hover:text-[#F0C001] transition-colors">
                   Rekomendasi Nikah (Model N10)
                 </Link>
               </li>
               <li>
-                <Link to="/kalkulator" className="hover:text-[#F3D27A] transition-colors">
+                <Link to="/kalkulator" className="hover:text-[#F0C001] transition-colors">
                   Kalkulator Hukum Nikah
                 </Link>
               </li>
             </ul>
           </div>
 
-          <div className="md:col-span-4 space-y-2.5">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-[#F3D27A] font-sans">
-              Pengaduan &amp; Kanal Resmi Kemenag
+          {/* Column 3: Bidang Layanan KUA (Mirroring kemenag.go.id Bimas directory) */}
+          <div className="lg:col-span-2 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#F0C001]">
+              Fungsi Layanan KUA
             </h3>
-            <div className="space-y-2 text-xs text-emerald-100/90">
+            <ul className="space-y-2 text-xs text-emerald-100/90">
+              {FUNGSI_KUA_LIST.map((f) => (
+                <li key={f.code}>
+                  <Link
+                    to={`/standar-pelayanan?fungsi=${f.code}`}
+                    className="hover:text-[#F0C001] transition-colors"
+                  >
+                    {f.nama}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Column 4: Kanal Resmi & Pengaduan */}
+          <div className="lg:col-span-3 space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#F0C001]">
+              Kanal Resmi &amp; Pengaduan
+            </h3>
+            <div className="space-y-2.5 text-xs text-emerald-100/90">
               <p className="flex items-center gap-2">
-                <MessageCircle className="w-4 h-4 text-[#F3D27A] shrink-0" />
+                <MessageCircle className="w-4 h-4 text-[#F0C001] shrink-0" />
                 <a
                   href={SALURAN_PENGADUAN_KUA.whatsappHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[#F3D27A] font-mono-tabular"
+                  className="hover:text-[#F0C001] font-mono-tabular"
                 >
-                  WA Ditjen Bimas Islam: {SALURAN_PENGADUAN_KUA.whatsappCenter}
+                  WA Ditjen Bimas: {SALURAN_PENGADUAN_KUA.whatsappCenter}
                 </a>
               </p>
               <p className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-[#F3D27A] shrink-0" />
+                <Mail className="w-4 h-4 text-[#F0C001] shrink-0" />
                 <a
                   href={`mailto:${SALURAN_PENGADUAN_KUA.email}`}
-                  className="hover:text-[#F3D27A]"
+                  className="hover:text-[#F0C001]"
                 >
                   {SALURAN_PENGADUAN_KUA.email}
                 </a>
               </p>
               <p className="flex items-center gap-2">
-                <ExternalLink className="w-4 h-4 text-[#F3D27A] shrink-0" />
+                <ExternalLink className="w-4 h-4 text-[#F0C001] shrink-0" />
+                <a
+                  href={SALURAN_PENGADUAN_KUA.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-[#F0C001]"
+                >
+                  bimasislam.kemenag.go.id
+                </a>
+              </p>
+              <p className="flex items-center gap-2">
+                <ExternalLink className="w-4 h-4 text-[#F0C001] shrink-0" />
                 <a
                   href={SALURAN_PENGADUAN_KUA.lapor}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[#F3D27A]"
+                  className="hover:text-[#F0C001]"
                 >
                   SP4N-LAPOR! Kementerian Agama RI
                 </a>
               </p>
               <p className="pt-1 text-[11px] text-emerald-200/75">
-                <Link to="/panduan-deploy" className="hover:text-[#F3D27A] underline">
+                <Link to="/panduan-deploy" className="hover:text-[#F0C001] underline">
                   Panduan Teknis Firebase &amp; Deployment
                 </Link>
               </p>
@@ -423,10 +432,10 @@ export function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
 
-        <div className="bg-[#012E1A] border-t border-emerald-900/80 py-3">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-emerald-200/75">
-            <p>© {new Date().getFullYear()} Kantor Urusan Agama Batealit · Kementerian Agama RI</p>
-            <p>Pelayanan Transparan, Cepat, dan Sesuai Standar Pelayanan KUA</p>
+        <div className="bg-[#00330B] border-t border-emerald-900/80 py-3.5">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-emerald-100/80">
+            <p>© {new Date().getFullYear()} Kantor Urusan Agama Batealit · Kementerian Agama Republik Indonesia</p>
+            <p>Pelayanan Publik Digital Terpadu Berstandar Kepdirjen Bimas Islam No. 888 Tahun 2026</p>
           </div>
         </div>
       </footer>
